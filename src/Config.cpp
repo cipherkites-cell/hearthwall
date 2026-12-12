@@ -80,6 +80,7 @@ namespace Config
 		boolean("general.enabled", g_v.enabled);
 		boolean("general.strokeguides", g_v.guides);
 		boolean("general.knownrunesfilledin", g_v.knownRunes);
+		boolean("sound.soundon", g_v.soundOn);
 		boolean("sound.shoutthelearnedword", g_v.shoutWord);
 		str("sound.ambience", g_v.ambience);
 		str("sound.tracing", g_v.tracing);
@@ -117,4 +118,82 @@ namespace Config
 	}
 
 	const Values& Get() { return g_v; }
+	Values&       Edit() { return g_v; }
+
+	// [Sound]'s keys rewritten in place (comments and the other sections kept), any missing added to its end
+	void SaveSound()
+	{
+		const std::filesystem::path path = "Data/SKSE/Plugins/Hearthwall.ini";
+		auto num = [](float a_v) { return fmt::format("{:.2f}", a_v); };
+		const std::vector<std::pair<std::string, std::string>> keys = { { "SoundOn", g_v.soundOn ? "1" : "0" }, { "Ambience", g_v.ambience },
+			{ "Tracing", g_v.tracing }, { "ShoutTheLearnedWord", g_v.shoutWord ? "1" : "0" }, { "Master", num(g_v.master) },
+			{ "AmbienceVolume", num(g_v.ambienceVolume) }, { "Effects", num(g_v.effects) }, { "Menu", num(g_v.menu) }, { "Voice", num(g_v.voice) } };
+		std::vector<std::string> lines;
+		{
+			std::ifstream f(path);
+			for (std::string l; std::getline(f, l);) {
+				if (!l.empty() && l.back() == '\r') {
+					l.pop_back();
+				}
+				lines.push_back(std::move(l));
+			}
+		}
+		std::vector<bool> done(keys.size(), false);
+		std::string       section;
+		std::size_t       soundEnd = std::string::npos;  // the line after [Sound]'s last
+		for (std::size_t i = 0; i < lines.size(); ++i) {
+			const std::string t = Trim(lines[i]);
+			if (!t.empty() && t.front() == '[' && t.back() == ']') {
+				section = Lower(Trim(t.substr(1, t.size() - 2)));
+				if (section == "sound") {
+					soundEnd = i + 1;
+				}
+				continue;
+			}
+			if (section != "sound") {
+				continue;
+			}
+			if (!t.empty()) {
+				soundEnd = i + 1;
+			}
+			const auto eq = lines[i].find('=');
+			if (eq == std::string::npos || t.front() == ';' || t.front() == '#') {
+				continue;
+			}
+			const std::string key = Lower(Trim(lines[i].substr(0, eq)));
+			for (std::size_t k = 0; k < keys.size(); ++k) {
+				if (key == Lower(keys[k].first)) {
+					std::string rest = lines[i].substr(eq + 1);
+					const auto  c = rest.find_first_of(";#");
+					const std::string comment = c == std::string::npos ? std::string() : " " + rest.substr(c);
+					lines[i] = lines[i].substr(0, eq + 1) + " " + keys[k].second + comment;
+					done[k] = true;
+				}
+			}
+		}
+		std::vector<std::string> add;
+		for (std::size_t k = 0; k < keys.size(); ++k) {
+			if (!done[k]) {
+				add.push_back(keys[k].first + " = " + keys[k].second);
+			}
+		}
+		if (!add.empty()) {
+			if (soundEnd == std::string::npos) {
+				lines.push_back("");
+				lines.push_back("[Sound]");
+				soundEnd = lines.size();
+			}
+			lines.insert(lines.begin() + static_cast<std::ptrdiff_t>(soundEnd), add.begin(), add.end());
+		}
+		std::ofstream out(path, std::ios::trunc);
+		for (const auto& l : lines) {
+			out << l << "\n";
+		}
+		if (out) {
+			spdlog::info("Sound settings saved to Hearthwall.ini: on {}, ambience {}, tracing {}, shout {}, volumes {:.2f}/{:.2f}/{:.2f}/{:.2f}/{:.2f}",
+				g_v.soundOn, g_v.ambience, g_v.tracing, g_v.shoutWord, g_v.master, g_v.ambienceVolume, g_v.effects, g_v.menu, g_v.voice);
+		} else {
+			spdlog::warn("Couldn't write Hearthwall.ini: the sound settings last until the game closes");
+		}
+	}
 }

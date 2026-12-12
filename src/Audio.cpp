@@ -53,6 +53,9 @@ namespace Audio
 		float BusLevel(Bus a_bus)
 		{
 			const auto& c = Config::Get();
+			if (!c.soundOn) {
+				return 0.0f;
+			}
 			switch (a_bus) {
 			case Bus::Ui:
 				return c.master * c.menu;

@@ -57,13 +57,14 @@ const W = 1920, H = 1080, WCX = 960, WCY = 395;
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 const cv = $('cv'), g = cv.getContext('2d'), stage = $('stage');
-const opts = {guides:true, fill:true, sound:true, sv:9, amb:'whisper', trace:'glow', rune:'off', voice:'male', race:'human', vol:{master:.8, amb:.22, fx:.75, ui:.55}};
+const opts = {guides:true, fill:true, sound:true, sv:9, amb:'whisper', trace:'glow', rune:'off', voice:'male', race:'human', vol:{master:.8, amb:.22, fx:.75, ui:.55, voice:1}, shout:'on'};
 let codex = [];            // discovery order: [id, level] level 1 = seen (traced), 2 = known (read)
 let wi = 0, S = null, bg = null, K = 1, DPR = 1, now = 0, parts = [], ptr = null;
 
 const lvl = id => (codex.find(c => c[0] === id) || [0, 0])[1];
 function learn(id, l){ const c = codex.find(c => c[0] === id); if (c){ if (l > c[1]) { c[1] = l; return true } return false } codex.push([id, l]); return true }
 const save = () => { if (GAME){ hw({a:'codex', codex}); return } try { localStorage.setItem('wordwall.v1', JSON.stringify({codex, wi, opts})) } catch (e) {} };
+const saveSound = () => { if (GAME) hw({a:'sound', s:{sound:opts.sound, vol:opts.vol, amb:opts.amb, trace:opts.trace, shout:opts.shout}}); else save() };
 function spell(w){ const o = []; w = w.toUpperCase(); for (let i = 0; i < w.length;){ const t = w.substr(i, 2); if (DIG.includes(t)){ o.push(t); i += 2 } else { o.push(w[i]); i++ } } return o.filter(r => RUNES[r]) }
 function rng(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a };
@@ -171,7 +172,7 @@ const SFX = {
   unpick(){ play('seloff', {vol:.8, bus:'ui'}) },
   breathFail(){ play('fail1', {vol:.7, when:.3}) },
   lost(){ play('fail2', {vol:.85}); ambLevel(.35, .8) },
-  shout(){ if (GAME){ if (S && S.wall.voice && opts.sound){ hw({a:'voice'}); return true } return false }
+  shout(){ if (GAME){ if (S && S.wall.voice && opts.sound && opts.shout !== 'off'){ hw({a:'voice'}); return true } return false }
     const c = opts.sound && AU.c ? voxClip() : null; if (c){ play(c.b, {vol:1, off:c.off, dur:c.dur}); return true } return false },
   absorb(){ ambLevel(2.4, .7); play('soul', {vol:.5}); play('learn', {vol:1, when:2.05}); setTimeout(() => S && S.phase !== 'trace' && ambLevel(.12, 1.2), 2300) },
   ok(){ play('ok', {vol:.55, bus:'ui'}) }, cancel(){ play('cancel', {vol:.7, bus:'ui'}) }, sel(){ play('selon', {vol:.7, bus:'ui'}) }
@@ -249,7 +250,7 @@ function buildBG(){
 function fit(){
   const v = $('view').getBoundingClientRect();
   K = Math.min(v.width / W, v.height / H) || .5;
-  stage.style.transform = `translate(-50%,-50%) scale(${K})`;
+  stage.style.transform = `translate(-50%,-50%) scale(${K})`; document.body.style.setProperty('--k', K);
   DPR = Math.min(2, window.devicePixelRatio || 1);
   cv.width = Math.max(2, Math.round(W * K * DPR)); cv.height = Math.max(2, Math.round(H * K * DPR));
   buildBG();
@@ -599,7 +600,7 @@ function drawParts(){
 function loop(t){ now = t; draw(); requestAnimationFrame(loop) }
 
 /* ---------- wiring ---------- */
-function setOpt(k, v){ opts[k] = v; const el = {guides:'oGuides', fill:'oFill', sound:'oSound'}[k]; $(el).classList.toggle('on', v); if (k === 'sound') applyVol(); save() }
+function setOpt(k, v, quiet){ opts[k] = v; const el = {guides:'oGuides', fill:'oFill', sound:'oSound'}[k]; $(el).classList.toggle('on', v); if (quiet) return; if (k === 'sound'){ applyVol(); saveSound() } else save() }
 function buildPickers(){ for (const [o, list] of [['rune', RUNELIT], ['race', RACES]]) document.querySelector(`#snd .dd-seg[data-o="${o}"]`).innerHTML = list.map(x => `<button data-a="${x[0]}">${x[1]}</button>`).join('') }
 function paintVol(){
   document.querySelectorAll('#snd input[type=range]').forEach(el => { const k = el.dataset.k; el.value = Math.round(opts.vol[k] * 100); el.style.setProperty('--v', el.value + '%'); document.querySelector(`#snd b[data-for="${k}"]`).textContent = el.value + '%' });
@@ -617,10 +618,10 @@ function bind(){
   $('oSound').parentElement.addEventListener('click', e => { e.preventDefault(); au(); setOpt('sound', !opts.sound) });
   $('sndBtn').addEventListener('click', () => { au(); sndPanel($('snd').hidden) });
   document.addEventListener('pointerdown', e => { if (!$('snd').hidden && !$('snd').contains(e.target) && e.target !== $('sndBtn')) sndPanel(false) });
-  $('snd').addEventListener('input', e => { const el = e.target; if (!el.dataset.k) return; au(); opts.vol[el.dataset.k] = el.value / 100; paintVol(); applyVol(); save() });
-  $('snd').addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'ui') SFX.pick(); else if (k === 'fx' || k === 'master') SFX.rune() });
-  $('snd').addEventListener('click', e => { const b = e.target.closest('.dd-seg button'); if (!b) return; au(); const o = b.parentElement.dataset.o; opts[o] = b.dataset.a; paintVol(); save();
-    if (o === 'amb') setAmbience(); else if (o === 'rune') SFX.rune(); else if (o === 'voice' || o === 'race'){ const p = S && loadVox(); p && Promise.resolve(p).then(() => SFX.shout()) } else if (o === 'trace'){ traceStart(); traceMove(.6, .5); setTimeout(() => traceStop(.15), 1100) } });
+  $('snd').addEventListener('input', e => { const el = e.target; if (!el.dataset.k) return; au(); opts.vol[el.dataset.k] = el.value / 100; paintVol(); applyVol(); saveSound() });
+  $('snd').addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'ui') SFX.pick(); else if (k === 'voice') SFX.shout(); else if (k === 'fx' || k === 'master'){ if (GAME || opts.rune === 'off') SFX.crumble(0); else SFX.rune() } });
+  $('snd').addEventListener('click', e => { const b = e.target.closest('.dd-seg button'); if (!b) return; au(); const o = b.parentElement.dataset.o; opts[o] = b.dataset.a; paintVol(); saveSound();
+    if (o === 'shout'){ if (opts.shout === 'on') SFX.shout() } else if (o === 'amb') setAmbience(); else if (o === 'rune') SFX.rune(); else if (o === 'voice' || o === 'race'){ const p = S && loadVox(); p && Promise.resolve(p).then(() => SFX.shout()) } else if (o === 'trace'){ traceStart(); traceMove(.6, .5); setTimeout(() => traceStop(.15), 1100) } });
   $('reset').addEventListener('click', () => { codex = []; startWall(0, 'Progress reset. Every rune is new again.') });
   $('marks').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b && S.phase === 'read') clickSlot(+b.dataset.s) });
   $('tray').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && S.phase === 'read') pickTile(+b.dataset.t) });
@@ -641,9 +642,10 @@ function start(d){
   if (GAME){
     // Hearthwall.dll calls hwStart({wall:{loc, w, m, s, n, voice}, codex, opts}) as the wall opens, hwStop() as it closes
     document.body.classList.add('game');
-    corners(); bind(); fit(); requestAnimationFrame(loop);
-    window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; codex = (d.codex || []).filter(c => RUNES[c[0]]); Object.assign(opts, d.opts || {}); AU.lvl = 1; setAmbience(); startWall(d.wall) };
-    window.hwStop = () => { traceStop(); S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
+    buildPickers(); corners(); bind(); fit(); requestAnimationFrame(loop);
+    window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; codex = (d.codex || []).filter(c => RUNES[c[0]]); const o = d.opts || {};
+      Object.assign(opts, o, {vol:Object.assign({}, opts.vol, o.vol || {})}); setOpt('sound', !!opts.sound, true); paintVol(); sndPanel(false); AU.lvl = 1; setAmbience(); startWall(d.wall) };
+    window.hwStop = () => { traceStop(); sndPanel(false); S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
     hw({a:'ready'}); return;
   }
   let st = d && d.codex ? d : null;

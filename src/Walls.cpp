@@ -100,6 +100,7 @@ namespace Walls
 		std::atomic<int>      g_device{ RE::INPUT_DEVICE::kKeyboard };
 		std::atomic<bool>     g_queued{ false };
 		bool                  g_soundsLoaded = false;
+		bool                  g_soundChanged = false;  // the Sound menu changed something: saved as the wall closes
 
 		// ---------- the trigger scripts' properties ----------
 
@@ -399,7 +400,7 @@ namespace Walls
 			}
 			LoadSounds();
 			const auto vw = Voice::FindShout(h->word);
-			g_voice = Config::Get().shoutWord ? Voice::PathFor(vw) : std::string();
+			g_voice = Voice::PathFor(vw);  // (looked up even with the shout off: the Sound menu can turn it on)
 			if (!g_voice.empty() && !Audio::Load(g_voice)) {
 				g_voice.clear();
 			}
@@ -417,7 +418,8 @@ namespace Walls
 			json codex = json::parse(Codex::Get(), nullptr, false);
 			start["codex"] = codex.is_array() ? codex : json::array();
 			start["opts"] = { { "guides", cfg.guides }, { "fill", cfg.knownRunes }, { "amb", cfg.ambience }, { "trace", cfg.tracing },
-				{ "sound", cfg.master > 0.0f } };
+				{ "sound", cfg.soundOn }, { "shout", cfg.shoutWord ? "on" : "off" },
+				{ "vol", { { "master", cfg.master }, { "amb", cfg.ambienceVolume }, { "fx", cfg.effects }, { "ui", cfg.menu }, { "voice", cfg.voice } } } };
 			g_open = h->formID;
 			g_learnedOpen = false;
 			spdlog::info("Reading the wall at trigger {:08X}: {} ({}), {} word {}, voice {}", h->formID, word, start["wall"]["m"].get<std::string>(),
@@ -822,7 +824,7 @@ namespace Walls
 				Audio::LoopRate("trace", num("r", 1.0f), 0.08f);
 			}
 		} else if (a == "voice") {
-			if (!g_voice.empty()) {
+			if (!g_voice.empty() && Config::Get().shoutWord) {
 				Audio::Play(g_voice, kVoiceGain, Audio::Bus::Voice);
 				for (const auto& [delay, level] : kEcho) {
 					Audio::Play(g_voice, kVoiceGain * level, Audio::Bus::Voice, 1.0f, delay);
@@ -834,12 +836,55 @@ namespace Walls
 			}
 		} else if (a == "learned") {
 			g_learnedOpen = true;
+		} else if (a == "sound") {
+			// the wall's Sound menu: heard at once, written to Hearthwall.ini as the wall closes
+			const auto it = a_msg.find("s");
+			if (it == a_msg.end() || !it->is_object()) {
+				return;
+			}
+			const auto& m = *it;
+			auto&       c = Config::Edit();
+			if (const auto v = m.find("sound"); v != m.end() && v->is_boolean()) {
+				c.soundOn = v->get<bool>();
+			}
+			if (const auto v = m.find("shout"); v != m.end() && v->is_string()) {
+				c.shoutWord = v->get<std::string>() != "off";
+			}
+			if (const auto v = m.find("amb"); v != m.end() && v->is_string()) {
+				const auto k = v->get<std::string>();
+				if (k == "whisper" || k == "glow" || k == "off") {
+					c.ambience = k;
+				}
+			}
+			if (const auto v = m.find("trace"); v != m.end() && v->is_string()) {
+				const auto k = v->get<std::string>();
+				if (k == "glow" || k == "candle" || k == "off") {
+					c.tracing = k;
+				}
+			}
+			if (const auto vol = m.find("vol"); vol != m.end() && vol->is_object()) {
+				auto set = [&](const char* a_key, float& a_out) {
+					if (const auto v = vol->find(a_key); v != vol->end() && v->is_number()) {
+						a_out = std::clamp(v->get<float>(), 0.0f, 1.0f);
+					}
+				};
+				set("master", c.master);
+				set("amb", c.ambienceVolume);
+				set("fx", c.effects);
+				set("ui", c.menu);
+				set("voice", c.voice);
+			}
+			g_soundChanged = true;
 		}
 	}
 
 	void OnClosed()
 	{
 		Audio::StopAll(0.35f);
+		if (g_soundChanged) {
+			g_soundChanged = false;
+			Config::SaveSound();
+		}
 		const RE::FormID id = g_open;
 		g_open = 0;
 		if (!id) {

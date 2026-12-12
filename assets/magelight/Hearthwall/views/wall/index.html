@@ -18,7 +18,11 @@ html,body{height:100%;margin:0}
 body{background:#080707;color:var(--dd-text);font:300 18px/1.35 var(--dd-font);display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
-body.game #bar,body.game #snd{display:none}
+body:not(.game) .gonly,body.game .ponly{display:none!important}
+body.game #bar{position:fixed;z-index:21;top:calc(26px * var(--k,1));right:calc(30px * var(--k,1));padding:0;gap:0;background:none;border:0;box-shadow:none;transform:scale(var(--k,1));transform-origin:100% 0}
+body.game #bar>:not(#sndBtn){display:none}
+body.game #sndBtn{box-shadow:0 4px 14px rgba(0,0,0,.6)}
+body.game #snd{top:calc(74px * var(--k,1));right:calc(30px * var(--k,1));max-height:calc(100vh / var(--k,1) - 100px);transform:scale(var(--k,1));transform-origin:100% 0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -77,16 +81,19 @@ input[type=range]:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-of
   <div class="sl"><span>Wall ambience</span><input type="range" id="vAmb" data-k="amb" min="0" max="100" step="1"><b data-for="amb"></b></div>
   <div class="sl"><span>Effects</span><input type="range" id="vFx" data-k="fx" min="0" max="100" step="1"><b data-for="fx"></b></div>
   <div class="sl"><span>Menu</span><input type="range" id="vUi" data-k="ui" min="0" max="100" step="1"><b data-for="ui"></b></div>
+  <div class="sl gonly"><span>Voice</span><input type="range" id="vVoice" data-k="voice" min="0" max="100" step="1"><b data-for="voice"></b></div>
   <span class="sndlbl">Ambience loop</span>
   <div class="dd-seg" data-o="amb"><button data-a="whisper">Whisper</button><button data-a="glow">Glow hum</button><button data-a="off">Off</button></div>
   <span class="sndlbl">Tracing sound</span>
   <div class="dd-seg" data-o="trace"><button data-a="glow">Wall glow</button><button data-a="candle">Candlelight</button><button data-a="off">Off</button></div>
   <span class="sndlbl">Shout the learned word</span>
-  <div class="dd-seg" data-o="voice"><button data-a="male">Male</button><button data-a="female">Female</button><button data-a="off">Off</button></div>
-  <div class="dd-seg race" data-o="race"></div>
-  <span class="sndlbl">Word traced (plays once)</span>
-  <div class="dd-seg" data-o="rune"></div>
-  <p class="dd-hint">The tracing hum follows your stroke and rises as the line fills. Finished marks and runes are silent. A moment after you speak the word, the Dragonborn shouts it, then it flows into you. Human is the Nord, Imperial, Breton and Redguard voice; Elf is the Altmer, Bosmer and Dunmer voice. Picking an option plays it once.</p>
+  <div class="dd-seg gonly" data-o="shout"><button data-a="on">In your voice</button><button data-a="off">Off</button></div>
+  <div class="dd-seg ponly" data-o="voice"><button data-a="male">Male</button><button data-a="female">Female</button><button data-a="off">Off</button></div>
+  <div class="dd-seg race ponly" data-o="race"></div>
+  <span class="sndlbl ponly">Word traced (plays once)</span>
+  <div class="dd-seg ponly" data-o="rune"></div>
+  <p class="dd-hint gonly">Changes are heard at once and kept for every wall. A moment after you speak the word, your character shouts it in their own voice, then it flows into you.</p>
+  <p class="dd-hint ponly">The tracing hum follows your stroke and rises as the line fills. Finished marks and runes are silent. A moment after you speak the word, the Dragonborn shouts it, then it flows into you. Human is the Nord, Imperial, Breton and Redguard voice; Elf is the Altmer, Bosmer and Dunmer voice. Picking an option plays it once.</p>
 </section>
 
 <style>

@@ -12,7 +12,8 @@ Requires
 
 Works on Skyrim SE 1.5.97, AE 1.6.x and 1.7.
 
-Install with a mod manager. Settings: Data\SKSE\Plugins\Hearthwall.ini. Log: Documents\My Games\Skyrim Special
+Install with a mod manager. The Sound button at the wall's top right sets its volumes, loops and the shout; they're
+kept in Data\SKSE\Plugins\Hearthwall.ini with the other settings. Log: Documents\My Games\Skyrim Special
 Edition\SKSE\Hearthwall.log.
 
 The sounds and the shout voices are the game's own: Hearthwall reads them from your game's archives (Skyrim - Sounds.bsa

@@ -12,6 +12,7 @@ namespace Config
 		bool        knownRunes = true;     // runes you've read before are filled in
 		std::string ambience = "whisper";  // the wall's loop: whisper, glow, off
 		std::string tracing = "glow";      // the hum while raking: glow, candle, off
+		bool        soundOn = true;        // the wall's sounds at all
 		bool        shoutWord = true;      // your character shouts the word as it's learned
 		float       master = 0.8f;         // the preview's Sound menu, as numbers
 		float       ambienceVolume = 0.22f;
@@ -24,4 +25,6 @@ namespace Config
 
 	void          Load();
 	const Values& Get();
+	Values&       Edit();       // the wall's Sound menu changes the sound settings while it's open...
+	void          SaveSound();  // ...and they're written back to Hearthwall.ini's [Sound] as it closes
 }
