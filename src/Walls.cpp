@@ -264,6 +264,23 @@ namespace Walls
 			return a_out.look && a_out.word;
 		}
 
+		// A word's name as the game stores it is for the dragon font, which draws each two-letter rune from a digit: Laas is
+		// "L1s", Dah is "D4" (the words' FULL names in Skyrim.esm). Spelled out here as letters for the page.
+		std::string DragonWord(RE::TESWordOfPower* a_word)
+		{
+			static constexpr const char* kDigraphs[] = { "AA", "EI", "II", "AH", "UU", "UR", "IR", "OO", "EY" };
+			std::string out;
+			const char* name = a_word ? a_word->GetName() : nullptr;
+			for (const char* c = name ? name : ""; *c; ++c) {
+				if (*c >= '1' && *c <= '9') {
+					out += kDigraphs[*c - '1'];
+				} else {
+					out += static_cast<char>(std::toupper(static_cast<unsigned char>(*c)));
+				}
+			}
+			return out;
+		}
+
 		void After(double a_seconds, std::function<void()> a_fn) { g_delayed.push_back({ g_clock + a_seconds, std::move(a_fn) }); }
 
 		// ---------- holding and letting go ----------
@@ -278,12 +295,21 @@ namespace Walls
 			h.n = a_w.n;
 			h.inner = a_inner;
 			h.heldAt = g_clock;
-			SetBoolProp(h.main.get(), "wordLearned", true);  // the script's loop stops here, and won't teach the word itself
-			spdlog::info("Holding the word at trigger {:08X} ({}, word {})", h.formID, a_w.word->GetName(), a_w.n + 1);
+			auto*      m = h.main.get();
+			const bool before = BoolProp(m, "wordLearned");
+			SetBoolProp(m, "wordLearned", true);  // the script's loop stops here, and won't teach the word itself
+			auto*       player = RE::PlayerCharacter::GetSingleton();
+			const float d = player ? player->GetPosition().GetDistance(a_w.look->GetPosition()) : -1.0f;
+			spdlog::info("Holding the word at trigger {:08X} ({}, word {}): {} at {:.0f} units (learns within {:.0f}), in the trigger {}, wordLearned {} -> {}, "
+						 "state '{}', companion {} '{}'",
+				h.formID, DragonWord(a_w.word), a_w.n + 1, m->GetTypeInfo()->GetName(), d, a_inner, IntVar(m, "iInTrigger", -99), before,
+				BoolProp(m, "wordLearned"), m->currentState.c_str() ? m->currentState.c_str() : "",
+				h.companion && h.companion->GetTypeInfo() ? h.companion->GetTypeInfo()->GetName() : "none",
+				h.companion && h.companion->currentState.c_str() ? h.companion->currentState.c_str() : "");
 			g_held.push_back(std::move(h));
 		}
 
-		void LetGo(Held& a_h, bool a_restartLoop)
+		void LetGo(Held& a_h, bool a_restartLoop, const char* a_why)
 		{
 			SetBoolProp(a_h.main.get(), "wordLearned", false);
 			// the script's loop stopped when the word was held: start it again (as walking into the trigger does), so the
@@ -291,7 +317,7 @@ namespace Walls
 			if (a_restartLoop && g_clock - a_h.heldAt >= 0.5) {
 				Call(a_h.main, "RegisterForSingleUpdate", RE::MakeFunctionArguments(0.5f));
 			}
-			spdlog::info("Let go of the word at trigger {:08X}", a_h.formID);
+			spdlog::info("Let go of the word at trigger {:08X} ({})", a_h.formID, a_why);
 		}
 
 		// The trigger's companion script saw you leave the box while the word was held, and took it as learned: it went
@@ -317,10 +343,10 @@ namespace Walls
 			spdlog::warn("Trigger {:08X}: you left its box while its word was held - put back as it was", a_h.formID);
 		}
 
-		void LetGoAll(bool a_restartLoops)
+		void LetGoAll(bool a_restartLoops, const char* a_why)
 		{
 			for (auto& h : g_held) {
-				LetGo(h, a_restartLoops);
+				LetGo(h, a_restartLoops, a_why);
 			}
 			g_held.clear();
 		}
@@ -350,14 +376,6 @@ namespace Walls
 			spdlog::info("Sounds: {} of {} read from the game", n, std::size(kSfx));
 		}
 
-		std::string Upper(std::string a_s)
-		{
-			for (auto& c : a_s) {
-				c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-			}
-			return a_s;
-		}
-
 		Held* FindHeld(RE::FormID a_id)
 		{
 			for (auto& h : g_held) {
@@ -375,7 +393,7 @@ namespace Walls
 			if (!h || !player || WebUi::IsOpen() || !WebUi::Available()) {
 				return;
 			}
-			const std::string word = h->word->GetName() ? h->word->GetName() : "";
+			const std::string word = DragonWord(h->word);
 			if (word.empty()) {
 				return;
 			}
@@ -393,7 +411,7 @@ namespace Walls
 			}
 			const auto& cfg = Config::Get();
 			json        start;
-			start["wall"] = { { "loc", loc }, { "w", Upper(word) }, { "m", h->word->translation.c_str() ? h->word->translation.c_str() : "" },
+			start["wall"] = { { "loc", loc }, { "w", word }, { "m", h->word->translation.c_str() ? h->word->translation.c_str() : "" },
 				{ "s", vw.shout && vw.shout->GetName() ? vw.shout->GetName() : "" }, { "n", (vw.index >= 0 ? vw.index : h->n) + 1 },
 				{ "voice", !g_voice.empty() } };
 			json codex = json::parse(Codex::Get(), nullptr, false);
@@ -593,15 +611,35 @@ namespace Walls
 				auto  ref = h.ref.get();
 				auto  look = h.look.get();
 				bool  drop = false;
+				// (the game can unbind a reference's scripts and bind new ones, as its cell reloads: hold the one bound now)
+				if (Trigger now; ref && Bind(ref.get(), now) && now.main && now.main.get() != h.main.get()) {
+					spdlog::info("Trigger {:08X}: its script was bound again - holding the new one", h.formID);
+					h.main = now.main;
+					h.companion = now.companion;
+					SetBoolProp(h.main.get(), "wordLearned", true);
+				}
 				if (InState(h.main, "done")) {
-					drop = true;  // (nothing but the script's own learning puts it there)
+					auto*       global = FormProp<RE::TESGlobal>(h.main.get(), "shoutGlobal");
+					const float d = look ? player->GetPosition().GetDistance(look->GetPosition()) : -1.0f;
+					spdlog::warn("Trigger {:08X}: the wall's own script taught its word while Hearthwall held it ({:.0f} units away, wordLearned {}, shout "
+								 "global now {})",
+						h.formID, d, BoolProp(h.main.get(), "wordLearned"), global ? global->value : -1.0f);
+					drop = true;
 				} else if (!ref || ref->IsDisabled() || InState(h.companion, "done")) {
 					Repair(h);
 					drop = true;
-				} else if (!on || !look || !SameSpace(player, look.get()) ||
-						   player->GetPosition().GetDistance(look->GetPosition()) > h.inner + kLetGoReach) {
-					LetGo(h, true);
+				} else if (!on) {
+					LetGo(h, true, "Hearthwall is off");
 					drop = true;
+				} else if (!look || !SameSpace(player, look.get())) {
+					LetGo(h, true, "you left the wall's cell");
+					drop = true;
+				} else if (const float d = player->GetPosition().GetDistance(look->GetPosition()); d > h.inner + kLetGoReach) {
+					LetGo(h, true, fmt::format("you walked off, {:.0f} units away", d).c_str());
+					drop = true;
+				} else if (!BoolProp(h.main.get(), "wordLearned")) {
+					spdlog::warn("Trigger {:08X}: something set wordLearned back to false while Hearthwall held the word - holding it again", h.formID);
+					SetBoolProp(h.main.get(), "wordLearned", true);
 				}
 				if (drop) {
 					g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
@@ -716,9 +754,9 @@ namespace Walls
 				// a load, a fast travel, the console's coc or a quit can move you out of the trigger with no tick between:
 				// let go first (the next tick holds the word again if you're still at the wall)
 				const std::string_view name = a_event->menuName.c_str();
-				if (name == RE::LoadingMenu::MENU_NAME || name == RE::MapMenu::MENU_NAME || name == RE::Console::MENU_NAME ||
+				if (name == RE::LoadingMenu::MENU_NAME || name == RE::MapMenu::MENU_NAME || name.find("Console") != std::string_view::npos ||
 					name == RE::JournalMenu::MENU_NAME || name == RE::RaceSexMenu::MENU_NAME) {
-					LetGoAll(true);
+					LetGoAll(true, a_event->menuName.c_str());
 				}
 				return RE::BSEventNotifyControl::kContinue;
 			}

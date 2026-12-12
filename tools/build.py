@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = open(os.path.join(ROOT, 'preview/wordwall.html'), encoding='utf-8').read()
 runes = open(os.path.join(ROOT, 'data/runes.min.json')).read().strip()
 voxmap = open(os.path.join(ROOT, 'data/voxmap.json')).read().strip()
-a = src.index('<script>\n{'); b = src.index('</script>', a)
+a = src.index('<script>\n'); b = src.index('</script>', a)
 js = src[a + len('<script>\n'):b].replace('/*RUNES*/', runes).replace('/*VOXMAP*/', voxmap)
 html = src[:a] + '<script src="@@JS@@"></script>' + src[b + 9:]
 

@@ -1,5 +1,7 @@
 /* Hearthwall - the word wall page. GPL-3.0 (LICENSE.txt). Built from preview/wordwall.html by tools/build.py. */
-{
+// (a function, not a bare block: Magelight UI's JavaScriptCore hoists functions declared in a block out of it,
+// where they can't see the block's consts)
+(() => {
 // ---------- host: a browser (the preview) or the game (Hearthwall.dll through Magelight UI, which has no Web Audio) ----------
 const ML = window.magelight || null, GAME = !!ML;
 const hw = o => { if (ML) ML.send('hw', JSON.stringify(o)) };
@@ -653,4 +655,4 @@ function start(d){
   window.claude?.hot?.snapshot?.(() => ({codex, wi, opts}));
 }
 GAME ? start() : window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
-}
+})();
