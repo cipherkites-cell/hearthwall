@@ -8,6 +8,8 @@
 #include "Voice.h"
 #include "WebUi.h"
 
+#undef GetObject  // <Windows.h> (wingdi) would turn Variable::GetObject into GetObjectA
+
 namespace Walls
 {
 	namespace
