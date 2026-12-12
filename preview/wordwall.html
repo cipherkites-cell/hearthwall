@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word wall preview</title>
+<meta name="claude:search" content="A playable browser preview of a Skyrim word wall mini-game. You rake each claw mark of the glowing dragon runes from its deep end to its tail, then name any runes you don't know yet, Wordle style, before the word flows into you. Runes you have learned are filled in at later walls. Dark stone wall with blue glowing runes and a bronze-framed black menu style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--dd-text:#e7c8a6;--dd-text-hi:#fbe3c6;--dd-bright:#fff0dc;--dd-muted:#b8987a;--dd-faint:#7d6756;--dd-bronze:#8a6446;--dd-bronze-hi:#c4946a;--dd-bronze-lo:#6e5038;--dd-frame:#3b2b1f;--dd-well:#4a3626;--dd-line:rgba(160,118,84,.28);--dd-red:#8c1a12;--dd-red-hi:#b8281c;--dd-red-edge:#a0402c;--dd-good:#4cbb4c;--dd-warn:#d9a54e;--dd-bad:#c8493a;--dd-font:"Barlow Condensed","Futura Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#080707;color:var(--dd-text);font:300 18px/1.35 var(--dd-font);display:flex;flex-direction:column;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
+body.game #bar,body.game #snd{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(16px,2vw);background:linear-gradient(180deg,#141110,#0b0909);border-bottom:1px solid var(--dd-frame);box-shadow:inset 0 -1px 0 rgba(160,118,84,.15)}
+#bar .brand{display:flex;align-items:baseline;gap:10px;margin-right:auto}
+#bar .brand b{font:400 22px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text-hi)}
+#bar .brand span{font:300 15px var(--dd-font);color:var(--dd-muted)}
+.dd-seg{display:inline-flex;flex-wrap:wrap;padding:2px;border:1px solid var(--dd-well);background:#050505;border-radius:2px}
+.dd-seg button{border:0;background:none;min-height:36px;padding:4px 11px;font:400 15px var(--dd-font);letter-spacing:.06em;text-transform:uppercase;color:var(--dd-muted)}
+.dd-seg button:hover{color:var(--dd-text-hi)}
+.dd-seg button.on{background:linear-gradient(180deg,#7a1810,#4e0e09);color:var(--dd-text-hi);box-shadow:inset 0 0 0 1px var(--dd-red-edge)}
+.opt{display:inline-flex;align-items:center;gap:8px;font:400 14px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text);cursor:pointer;user-select:none}
+.dd-check{width:24px;height:24px;border-radius:2px;background:#050505;box-shadow:inset 0 0 0 2px #7a5a40;border:0;position:relative;flex:none;padding:0}
+.dd-check::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:13px;border:solid var(--dd-text);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s}
+.dd-check.on::after{transform:rotate(45deg) scale(1)}
+.dd-btn{min-height:38px;padding:0 18px;border-radius:3px;border:1px solid #5a4230;background:linear-gradient(180deg,#171313,#0b0909);font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-text)}
+.dd-btn:hover{border-color:var(--dd-bronze-hi);color:var(--dd-bright);box-shadow:0 0 10px rgba(160,118,84,.25)}
+.dd-btn.main{background:linear-gradient(180deg,#8a1c12,#560f0a);border-color:#b0563c;color:var(--dd-text-hi)}
+.dd-btn.main:hover{background:linear-gradient(180deg,#a3241a,#6a130c);box-shadow:0 0 16px rgba(163,36,26,.45)}
+.dd-btn:disabled{opacity:.45;cursor:default;box-shadow:none}
+</style>
+<header id="bar">
+  <div class="brand"><b>Word wall</b><span>Trace and read · browser preview</span></div>
+  <label class="opt"><button class="dd-check on" id="oGuides" aria-label="Stroke guides"></button>Stroke guides</label>
+  <label class="opt"><button class="dd-check on" id="oFill" aria-label="Known runes filled in"></button>Known runes filled in</label>
+  <button class="dd-btn" id="sndBtn" aria-expanded="false" aria-controls="snd">Sound</button>
+  <button class="dd-btn" id="reset">Reset progress</button>
+</header>
+
+<style>
+#snd{position:fixed;z-index:20;right:max(16px,2vw);top:66px;width:420px;max-width:calc(100vw - 32px);max-height:calc(100vh - 80px);overflow-y:auto;padding:22px 24px 18px}
+#snd .dd-seg button{min-height:32px;padding:3px 9px;font-size:14px}
+#snd .opt{margin:16px 0 6px}
+.sl{display:grid;grid-template-columns:118px minmax(0,1fr) 44px;align-items:center;gap:12px;margin:10px 0}
+.sl span,.sndlbl{font:400 15px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-text)}
+.sl b{font:400 16px var(--dd-font);color:var(--dd-text-hi);text-align:right}
+.sndlbl{display:block;margin:16px 0 8px;color:var(--dd-muted)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:none;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:1px;background:linear-gradient(90deg,#7a1810 0,#b8281c var(--v,50%),#050505 var(--v,50%));box-shadow:inset 0 0 0 1px #5a4230}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-4.5px;transform:rotate(45deg);background:#0b0909;border:2px solid var(--dd-bronze-hi)}
+input[type=range]::-moz-range-track{height:6px;background:#050505;box-shadow:inset 0 0 0 1px #5a4230}
+input[type=range]::-moz-range-progress{height:6px;background:linear-gradient(90deg,#7a1810,#b8281c)}
+input[type=range]::-moz-range-thumb{width:12px;height:12px;transform:rotate(45deg);background:#0b0909;border:2px solid var(--dd-bronze-hi);border-radius:0}
+input[type=range]:focus-visible{outline:2px solid var(--dd-bronze-hi);outline-offset:2px}
+#snd .dd-hint{margin-top:12px;font-size:15px}
+#snd .dd-seg.race{margin-top:6px}
+#snd .dd-seg.dim{opacity:.4}
+</style>
+<section id="snd" class="dd-page" hidden aria-label="Sound settings">
+  <div class="dd-head">Sound</div>
+  <label class="opt"><button class="dd-check on" id="oSound" aria-label="Sound on"></button>Sound on</label>
+  <div class="sl"><span>Master</span><input type="range" id="vMaster" data-k="master" min="0" max="100" step="1"><b data-for="master"></b></div>
+  <div class="sl"><span>Wall ambience</span><input type="range" id="vAmb" data-k="amb" min="0" max="100" step="1"><b data-for="amb"></b></div>
+  <div class="sl"><span>Effects</span><input type="range" id="vFx" data-k="fx" min="0" max="100" step="1"><b data-for="fx"></b></div>
+  <div class="sl"><span>Menu</span><input type="range" id="vUi" data-k="ui" min="0" max="100" step="1"><b data-for="ui"></b></div>
+  <span class="sndlbl">Ambience loop</span>
+  <div class="dd-seg" data-o="amb"><button data-a="whisper">Whisper</button><button data-a="glow">Glow hum</button><button data-a="off">Off</button></div>
+  <span class="sndlbl">Tracing sound</span>
+  <div class="dd-seg" data-o="trace"><button data-a="glow">Wall glow</button><button data-a="candle">Candlelight</button><button data-a="off">Off</button></div>
+  <span class="sndlbl">Shout the learned word</span>
+  <div class="dd-seg" data-o="voice"><button data-a="male">Male</button><button data-a="female">Female</button><button data-a="off">Off</button></div>
+  <div class="dd-seg race" data-o="race"></div>
+  <span class="sndlbl">Word traced (plays once)</span>
+  <div class="dd-seg" data-o="rune"></div>
+  <p class="dd-hint">The tracing hum follows your stroke and rises as the line fills. Finished marks and runes are silent. A moment after you speak the word, the Dragonborn shouts it, then it flows into you. Human is the Nord, Imperial, Breton and Redguard voice; Elf is the Altmer, Bosmer and Dunmer voice. Picking an option plays it once.</p>
+</section>
+
+<style>
+#view{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 45%,#141210,#050404 80%)}
+#stage{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:50% 50%;overflow:hidden}
+#cv{position:absolute;inset:0;width:1920px;height:1080px;touch-action:none;cursor:crosshair}
+#cv.rake{cursor:none}
+.dd-page{background:radial-gradient(ellipse at 55% 35%,#1a1817 0%,#0f0e0e 55%,#080808 100%);border:1px solid var(--dd-frame);border-radius:2px;color:var(--dd-text);box-shadow:0 0 0 1px #000,inset 0 0 0 3px #000,inset 0 0 0 4px rgba(160,118,84,.32),0 30px 80px rgba(0,0,0,.8);position:absolute}
+.dd-page::before{content:"";position:absolute;inset:3px;border:1px solid rgba(160,118,84,.2);pointer-events:none}
+.cn{position:absolute;width:18px;height:18px;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cpath d='M1.5 17V1.5H17' fill='none' stroke='%239a7250' stroke-width='1.5'/%3E%3Ccircle cx='2.2' cy='2.2' r='2' fill='%23a3241a'/%3E%3C/svg%3E")}
+.cn.tl{left:6px;top:6px}.cn.tr{right:6px;top:6px;transform:scaleX(-1)}.cn.bl{left:6px;bottom:6px;transform:scaleY(-1)}.cn.br{right:6px;bottom:6px;transform:scale(-1)}
+.dd-title{font:400 40px/1 var(--dd-font);letter-spacing:.04em;text-transform:uppercase;color:var(--dd-text-hi);text-shadow:0 2px 8px #000}
+.dd-sub,.dd-hint{font:300 17px/1.35 var(--dd-font);color:var(--dd-muted);margin:0}
+.dd-head{display:flex;align-items:center;gap:10px;font:400 18px var(--dd-font);letter-spacing:.14em;text-transform:uppercase;color:var(--dd-text-hi)}
+.dd-head::after{content:"";flex:1;height:14px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='26' height='14' viewBox='0 0 26 14'%3E%3Cg fill='none' stroke='%238a6446' stroke-width='1.4'%3E%3Cpath d='M2 2 L9 7 L2 12 M8 2 L15 7 L8 12'/%3E%3Cpath d='M2 2 Q6 7 2 12' opacity='.7'/%3E%3Ccircle cx='15.5' cy='7' r='1.6'/%3E%3C/g%3E%3C/svg%3E") 0 0/26px 14px no-repeat,linear-gradient(#8a6446,#8a6446) 24px 5px/calc(100% - 24px) 1px no-repeat,linear-gradient(#8a6446,#8a6446) 24px 8px/calc(100% - 24px) 1px no-repeat}
+.dd-head em{font-style:normal;font-weight:300;letter-spacing:.06em;color:var(--dd-muted);order:2}
+.dd-chip{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:2px;background:rgba(0,0,0,.5);font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;box-shadow:inset 0 0 0 1px var(--dd-well)}
+.dd-key{display:inline-block;padding:1px 8px;border:1px solid var(--dd-bronze);border-radius:5px;font:400 15px var(--dd-font);font-style:normal;text-transform:uppercase;color:var(--dd-text);margin-right:6px}
+</style>
+<main id="view"><div id="stage">
+<canvas id="cv"></canvas>
+
+<style>
+#hdr{left:40px;top:36px;width:500px;padding:24px 28px 16px}
+#hdr .dd-title.long{font-size:33px}
+#hdr .shout{font:400 22px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-text);margin-top:12px}
+#steps{display:flex;gap:4px;margin-top:14px;border-top:1px solid var(--dd-line);padding-top:10px;margin-left:-14px}
+.dd-tab{font:400 18px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-faint);padding:6px 14px 6px 28px;position:relative}
+.dd-tab.on{color:var(--dd-bright);text-shadow:0 0 10px rgba(255,220,180,.25)}
+.dd-tab.on::before{content:"";position:absolute;left:8px;top:50%;width:9px;height:9px;margin-top:-5px;transform:rotate(45deg);background:var(--dd-red-hi);box-shadow:-4px 4px 0 -1px #5e120c}
+.dd-tab.done{color:var(--dd-muted)}
+</style>
+<section id="hdr" class="dd-page">
+  <div class="dd-title" id="loc">Word wall</div>
+  <div class="shout" id="shout"></div>
+  <p class="dd-sub" id="wordno"></p>
+  <nav id="steps"><span class="dd-tab" data-p="trace">Trace</span><span class="dd-tab" data-p="read">Read</span><span class="dd-tab" data-p="absorb">Absorb</span></nav>
+</section>
+
+
+<style>
+#marks{position:absolute;inset:0;pointer-events:none}
+.mk{position:absolute;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px}
+.mk .pct{font:400 18px var(--dd-font);letter-spacing:.08em;color:var(--dd-muted);text-shadow:0 2px 6px #000}
+.mk .pct.clean{color:var(--dd-good)}
+.slot{pointer-events:auto;width:96px;height:58px;display:grid;place-items:center;background:rgba(5,5,5,.88);border:1px solid var(--dd-well);border-radius:2px;box-shadow:inset 0 0 0 1px rgba(160,118,84,.14),0 6px 18px rgba(0,0,0,.6);font:400 26px var(--dd-font);letter-spacing:.06em;color:var(--dd-text-hi);transition:border-color .2s,box-shadow .2s}
+.slot:empty::before{content:"";width:10px;height:10px;transform:rotate(45deg);border:1px solid var(--dd-faint)}
+.slot.sel{border-color:var(--dd-bronze-hi);box-shadow:0 0 12px rgba(196,148,106,.35)}
+.slot.lock{border-color:#3f7a3f;color:#bfe9bf;box-shadow:inset 0 0 0 1px rgba(76,187,76,.35),0 0 14px rgba(76,187,76,.18);cursor:default}
+.slot.known{border-color:#3d5a3d;color:#9fc79f}
+.slot.near{animation:fnear .9s}.slot.miss{animation:fmiss .9s}
+@keyframes fnear{0%,60%{border-color:var(--dd-warn);box-shadow:0 0 16px rgba(217,165,78,.5)}}
+@keyframes fmiss{0%,60%{border-color:var(--dd-bad);box-shadow:0 0 16px rgba(200,73,58,.5);transform:translateX(-3px)}20%{transform:translateX(3px)}40%{transform:translateX(-2px)}}
+</style>
+<div id="marks"></div>
+
+<style>
+#read{left:960px;top:650px;transform:translateX(-50%);padding:18px 26px 18px;width:860px}
+#read .top{display:flex;align-items:center;gap:14px}
+#read .top .dd-head{flex:1}
+#read .mean{font:400 15px var(--dd-font);letter-spacing:.1em;color:var(--dd-muted)}
+#read .mean b{font-weight:500;color:var(--dd-text-hi);margin-left:6px}
+#tray{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:16px 0 14px}
+.tile{width:74px;height:52px;border-radius:2px;border:1px solid #5a4230;background:linear-gradient(180deg,#1a1514,#0b0909);font:400 24px var(--dd-font);letter-spacing:.06em;color:var(--dd-text);position:relative;transition:opacity .3s,transform .3s}
+.tile:hover:not(:disabled){border-color:var(--dd-bronze-hi);color:var(--dd-bright)}
+.tile.used{opacity:.18}
+.tile.near::after{content:"";position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--dd-warn);box-shadow:0 0 6px var(--dd-warn)}
+.tile.gone{opacity:.22;color:var(--dd-faint);border-color:#2a201a;text-decoration:line-through;text-decoration-color:var(--dd-bad);cursor:default}
+.tile.crumb{animation:crumb .7s forwards}
+@keyframes crumb{30%{transform:translateY(-4px) rotate(-4deg);border-color:var(--dd-bronze-hi);box-shadow:0 0 14px rgba(196,148,106,.5)}100%{transform:translateY(6px) rotate(3deg);opacity:.22}}
+#read .act{display:flex;align-items:center;gap:12px;border-top:1px solid var(--dd-line);padding-top:12px}
+#breaths{display:flex;align-items:center;gap:8px;margin-right:auto;font:400 15px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-muted)}
+#breaths i{width:12px;height:12px;transform:rotate(45deg);background:var(--dd-red-hi);box-shadow:0 0 8px rgba(184,40,28,.5)}
+#breaths i.spent{background:#2a1512;box-shadow:inset 0 0 0 1px #5e120c}
+.legend{display:flex;gap:16px;font:300 15px var(--dd-font);color:var(--dd-muted);margin-right:8px}
+.legend span::before{content:"";display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;vertical-align:1px}
+.legend .g::before{background:var(--dd-good)}.legend .a::before{background:var(--dd-warn)}.legend .r::before{background:var(--dd-bad)}
+</style>
+<section id="read" class="dd-page" hidden>
+  <div class="top"><div class="dd-head">Read the word</div><div class="mean">MEANING<b id="meaning"></b></div></div>
+  <div id="tray"></div>
+  <div class="act">
+    <div id="breaths">Breaths</div>
+    <div class="legend"><span class="g">Right</span><span class="a">In the word, other rune</span><span class="r">Not in the word</span></div>
+    <button class="dd-btn" id="clear">Clear</button>
+    <button class="dd-btn main" id="speak">Speak</button>
+  </div>
+</section>
+
+<style>
+#note{position:absolute;left:960px;top:900px;transform:translateX(-50%);max-width:900px;padding:12px 26px;text-align:center;font:300 20px var(--dd-font);color:var(--dd-text);background:radial-gradient(ellipse at 50% 30%,#1a1817,#0b0a0a 85%);border:1px solid var(--dd-bronze-lo);border-radius:2px;box-shadow:inset 0 0 0 2px #000,inset 0 0 0 3px rgba(160,118,84,.25),0 12px 34px rgba(0,0,0,.7);transition:opacity .3s}
+#note.warn{color:#e8907c;border-color:#6a2a20}
+#note:empty{opacity:0}
+#keys{position:absolute;right:40px;bottom:30px;display:flex;gap:22px;font:400 15px var(--dd-font);letter-spacing:.08em;text-transform:uppercase;color:var(--dd-muted)}
+</style>
+<div id="note"></div>
+<div id="keys"><span><i class="dd-key">LMB</i>Trace</span><span><i class="dd-key">Esc</i>Step away</span></div>
+
+<style>
+#result{left:960px;top:520px;transform:translate(-50%,-50%) scale(.96);width:640px;padding:34px 40px 30px;opacity:0;transition:opacity .4s,transform .4s;text-align:center}
+#result.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#result .rword{display:flex;flex-direction:column;align-items:center;gap:6px;margin:18px 0 22px}
+#rGlyphs{display:flex;gap:10px}
+#rGlyphs svg{width:56px;height:62px;fill:#d6ecff;filter:drop-shadow(0 0 6px rgba(120,190,255,.7))}
+#rWord{font:500 46px/1 var(--dd-font);letter-spacing:.14em;color:var(--dd-bright)}
+#rMean{font:400 18px var(--dd-font);letter-spacing:.14em;color:var(--dd-muted);font-style:normal}
+#rRows{display:grid;gap:2px;margin:14px 0 18px;text-align:left}
+#rRows div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--dd-line)}
+#rRows span{font:400 16px var(--dd-font);letter-spacing:.1em;text-transform:uppercase;color:var(--dd-muted)}
+#rRows b{font:400 19px var(--dd-font);letter-spacing:.04em;color:var(--dd-text-hi)}
+#rRows .runes{display:flex;gap:8px}
+#rRows .runes em{display:flex;align-items:center;gap:3px;font:400 16px var(--dd-font);font-style:normal;color:var(--dd-text-hi)}
+#rRows .runes svg{width:22px;height:24px;fill:var(--dd-text)}
+#rGrade.perfect,#rGrade.fluent{color:var(--dd-good);box-shadow:inset 0 0 0 1px #3f7a3f}
+#rGrade.clean{color:var(--dd-text-hi)}#rGrade.rough{color:var(--dd-warn)}#rGrade.fail{color:#e8907c;box-shadow:inset 0 0 0 1px #6a2a20}
+#rBonus{margin:10px 0 0;min-height:23px}
+#result .btns{display:flex;justify-content:center;gap:14px;margin-top:22px}
+</style>
+<section id="result" class="dd-page" hidden>
+  <div class="dd-title" id="rTitle"></div>
+  <div class="rword"><div id="rGlyphs"></div><b id="rWord"></b><em id="rMean"></em></div>
+  <div class="dd-head">Reading</div>
+  <div id="rRows"></div>
+  <span class="dd-chip" id="rGrade"></span>
+  <p class="dd-sub" id="rBonus"></p>
+  <div class="btns"><button class="dd-btn" id="again">Study again</button><button class="dd-btn main" id="next">Next wall</button></div>
+</section>
+</div></main>
+
+<script>
+{
+// ---------- host: a browser (the preview) or the game (Hearthwall.dll through Magelight UI, which has no Web Audio) ----------
+const ML = window.magelight || null, GAME = !!ML;
+const hw = o => { if (ML) ML.send('hw', JSON.stringify(o)) };
+if (typeof Path2D === 'undefined'){   // (a page engine without Path2D: record the path, trace it when it's drawn)
+  window.Path2D = class { constructor(){ this.o = [] } moveTo(x, y){ this.o.push(0, x, y) } lineTo(x, y){ this.o.push(1, x, y) } closePath(){ this.o.push(2) } };
+  const P = CanvasRenderingContext2D.prototype, trace = (c, p) => { c.beginPath(); for (let i = 0; i < p.o.length;){ const k = p.o[i++]; if (k === 2) c.closePath(); else { const x = p.o[i++], y = p.o[i++]; k ? c.lineTo(x, y) : c.moveTo(x, y) } } };
+  for (const f of ['fill', 'stroke', 'clip']){ const o = P[f]; P[f] = function (a, ...r){ if (a instanceof Path2D){ trace(this, a); return o.apply(this, r) } return o.apply(this, arguments) } }
+}
+const RUNES = /*RUNES*/;
+const ORDER = Object.keys(RUNES);
+const DIG = ['AA','EI','II','AH','UU','UR','IR','OO','EY'];
+// the 21 shouts that have word walls: [name, [word, meaning] x3]
+const SHOUTS = {
+  uf:['Unrelenting Force', [['FUS','Force'], ['RO','Balance'], ['DAH','Push']]],
+  ws:['Whirlwind Sprint', [['WULD','Whirlwind'], ['NAH','Fury'], ['KEST','Tempest']]],
+  st:['Slow Time', [['TIID','Time'], ['KLO','Sand'], ['UL','Eternity']]],
+  aa:['Animal Allegiance', [['RAAN','Animal'], ['MIR','Allegiance'], ['TAH','Pack']]],
+  aw:['Aura Whisper', [['LAAS','Life'], ['YAH','Seek'], ['NIR','Hunt']]],
+  bf:['Battle Fury', [['MID','Loyal'], ['VUR','Valor'], ['SHAAN','Inspire']]],
+  be:['Become Ethereal', [['FEIM','Fade'], ['ZII','Spirit'], ['GRON','Bind']]],
+  bw:['Bend Will', [['GOL','Earth'], ['HAH','Mind'], ['DOV','Dragon']]],
+  cy:['Cyclone', [['VEN','Wind'], ['GAAR','Unleash'], ['NOS','Strike']]],
+  di:['Disarm', [['ZUN','Weapon'], ['HAAL','Hand'], ['VIIK','Defeat']]],
+  dm:['Dismay', [['FAAS','Fear'], ['RU','Run'], ['MAAR','Terror']]],
+  da:['Dragon Aspect', [['MUL','Strength'], ['QAH','Armor'], ['DIIV','Wyrm']]],
+  dv:['Drain Vitality', [['GAAN','Stamina'], ['LAH','Magicka'], ['HAAS','Health']]],
+  ef:['Elemental Fury', [['SU','Air'], ['GRAH','Battle'], ['DUN','Grace']]],
+  fb:['Fire Breath', [['YOL','Fire'], ['TOOR','Inferno'], ['SHUL','Sun']]],
+  fr:['Frost Breath', [['FO','Frost'], ['KRAH','Cold'], ['DIIN','Freeze']]],
+  if:['Ice Form', [['IIZ','Ice'], ['SLEN','Flesh'], ['NUS','Statue']]],
+  kp:["Kyne's Peace", [['KAAN','Kyne'], ['DREM','Peace'], ['OV','Trust']]],
+  md:['Marked for Death', [['KRII','Kill'], ['LUN','Leech'], ['AUS','Suffer']]],
+  sc:['Storm Call', [['STRUN','Storm'], ['BAH','Wrath'], ['QO','Lightning']]],
+  tv:['Throw Voice', [['ZUL','Voice'], ['MEY','Fool'], ['GUT','Far']]]};
+// all 52 word walls, each shout's walls in the order they give its words
+const WALL_LOCS = {
+  uf:["Bleak Falls Barrow"], ws:["Dead Men's Respite", 'Volskygge'], st:["Hag's End", 'Korvanjund', 'Labyrinthian'],
+  aa:["Ancient's Ascent", 'Angarvunde', "Ysgramor's Tomb"], aw:['Volunruud', 'Northwind Summit', 'Valthume'], bf:["Vahlok's Tomb"],
+  be:['Ironbind Barrow', 'Lost Valley Redoubt', 'Ustengrav'], bw:["Saering's Watch"], cy:['Benkongerike', 'Kolbjorn Barrow', 'White Ridge Barrow'],
+  di:['Silverdrift Lair', 'Eldersblood Peak', 'Snow Veil Sanctum'], dm:['Dead Crone Rock', 'Lost Tongue Overlook', "Shalidor's Maze"],
+  da:['Raven Rock Mine', 'Temple of Miraak'], dv:['Arcwind Point', 'Dimhollow Crypt', 'Forgotten Vale'],
+  ef:['Dragontooth Crater', 'Shriekwind Bastion', 'Statue to Meridia'], fb:["Dustman's Cairn", 'Sunderstone Gorge'],
+  fr:['Bonestrewn Crest', 'Folgunthur', 'Skyborn Altar'], if:['Saarthal', 'Frostmere Crypt', 'Mount Anthor'],
+  kp:['Ragnvald', "Rannveig's Fast", 'Shroud Hearth Barrow'], md:['Autumnwatch Tower', 'Forsaken Cave', 'Dark Brotherhood Sanctuary'],
+  sc:['Forelhost', 'High Gate Ruins', 'Skuldafn'], tv:['Shearpoint']};
+// the player's own shout recordings (Skyrim - Voices_en0.bsa, VoicePowers / DLC2Init lines): one voice per sex for each group of races
+const RACES = [['human', 'Human'], ['mer', 'Elf'], ['orc', 'Orc'], ['arg', 'Argonian'], ['kha', 'Khajiit']];
+// walk the walls round by round: every shout's first word, then second words, then third words
+const WALLS = [];
+for (let n = 0; n < 3; n++) for (const k in WALL_LOCS){ const loc = WALL_LOCS[k][n]; if (!loc) continue; const [sn, ws] = SHOUTS[k], [w, m] = ws[n];
+  WALLS.push({loc, w, m, s:sn, n:n + 1, v:w.toLowerCase()}) }
+const W = 1920, H = 1080, WCX = 960, WCY = 395;
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const cv = $('cv'), g = cv.getContext('2d'), stage = $('stage');
+const opts = {guides:true, fill:true, sound:true, sv:9, amb:'whisper', trace:'glow', rune:'off', voice:'male', race:'human', vol:{master:.8, amb:.22, fx:.75, ui:.55}};
+let codex = [];            // discovery order: [id, level] level 1 = seen (traced), 2 = known (read)
+let wi = 0, S = null, bg = null, K = 1, DPR = 1, now = 0, parts = [], ptr = null;
+
+const lvl = id => (codex.find(c => c[0] === id) || [0, 0])[1];
+function learn(id, l){ const c = codex.find(c => c[0] === id); if (c){ if (l > c[1]) { c[1] = l; return true } return false } codex.push([id, l]); return true }
+const save = () => { if (GAME){ hw({a:'codex', codex}); return } try { localStorage.setItem('wordwall.v1', JSON.stringify({codex, wi, opts})) } catch (e) {} };
+function spell(w){ const o = []; w = w.toUpperCase(); for (let i = 0; i < w.length;){ const t = w.substr(i, 2); if (DIG.includes(t)){ o.push(t); i += 2 } else { o.push(w[i]); i++ } } return o.filter(r => RUNES[r]) }
+function rng(a){ return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]] } return a };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+
+/* ---------- glyph svg for menus ---------- */
+const DCACHE = {};
+function glyphD(id){ if (DCACHE[id]) return DCACHE[id]; return DCACHE[id] = RUNES[id].s.map(s => { let d = ''; for (let i = 0; i < s.g.length; i += 2) d += (i ? 'L' : 'M') + s.g[i] + ' ' + s.g[i + 1]; return d + 'Z' }).join('') }
+const glyphSVG = id => `<svg viewBox="-0.56 -0.04 1.12 1.08" aria-hidden="true"><path d="${glyphD(id)}"/></svg>`;
+
+/* ---------- sound: Skyrim's own clips (sound\fx\...), loaded from sfx/ ---------- */
+// [id, label, clip, volume]
+const RUNELIT = [['answer', 'Wall answers', 'r_answer', .7], ['thuum', "Thu'um echo", 'r_thuum', .6], ['aura', 'Aura Whisper', 'r_aura', .6], ['ethereal', 'Ethereal', 'r_ethereal', .6], ['scroll', 'Elder Scroll', 'r_scroll', .6], ['resto', 'Restoration', 'r_resto', .6], ['charm', 'Charm', 'r_charm', .6], ['invis', 'Invisibility', 'r_invis', .6], ['skill', 'Skill up', 'r_skill', .6],
+  ['shrine', 'Shrine blessing', 'r_shrine', .6], ['guardian', 'Guardian stone', 'r_guardian', .6], ['beam', 'Light beam', 'r_beam', .6], ['dragonstone', 'Dragon switch', 'r_dragonstone', .6], ['perk', 'Perk select', 'r_perk', .6],
+  ['cast', 'Rune spell', 'rl_cast', .65], ['enchant', 'Enchant learn', 'rl_enchant', .8], ['capture', 'Soul capture', 'rl_capture', .8], ['mote', 'Light mote', 'mote', .8], ['off', 'Off']];
+const SND = {whisper:'whisper.mp3', glow:'glow.mp3', learn:'learn.mp3', soul:'soul.mp3', fail1:'failshout1.mp3', fail2:'failshout2.mp3',
+  candle:'candle.mp3',
+  rl_cast:'rl_runecast.mp3', rl_enchant:'rl_enchant.mp3', rl_capture:'rl_capture.mp3',
+  crumble:'crumble.mp3', mote1:'mote1.mp3', mote3:'mote3.mp3', nope:'activatefail.mp3',
+  focus:'focus.wav', selon:'selon.mp3', seloff:'seloff.mp3', ok:'menuok.mp3', cancel:'menucancel.mp3'};
+for (const [, , k] of RUNELIT) if (k && /^r_/.test(k)) SND[k] = k + '.mp3';
+const clip = k => k === 'mote' ? (Math.random() < .5 ? 'mote1' : 'mote3') : k;
+const AU = {c:null, b:{}, ready:false, started:false, loop:null, lvl:1};
+async function loadSounds(){
+  if (GAME) return;
+  let oc; try { oc = new OfflineAudioContext(2, 1, 44100) } catch (e) { return }
+  await Promise.all(Object.entries(SND).map(async ([k, f]) => { try { const r = await fetch('sfx/' + f); if (!r.ok) return; const ab = await r.arrayBuffer(); AU.b[k] = await new Promise((res, rej) => oc.decodeAudioData(ab, res, rej)) } catch (e) {} }));
+  AU.ready = true; if (AU.started && AU.c) setAmbience();
+}
+const voxKey = () => opts.voice === 'off' ? null : `${opts.voice === 'female' ? 'f' : 'm'}-${opts.race}`;
+// each voice is one sprite file (sfx/vox/<voice>.mp3) holding all 52 wall words; VOXMAP gives each word's [start, length] in it
+const VOXMAP = /*VOXMAP*/;
+const VOX = {};   // 'm-human' -> AudioBuffer (or a pending promise)
+function loadVox(){
+  if (GAME) return null;
+  const k = voxKey(); if (!k) return null;
+  if (!VOX[k]) VOX[k] = (async () => { try { const r = await fetch(`sfx/vox/${k}.mp3`); if (!r.ok) return null; const ab = await r.arrayBuffer();
+    const oc = new OfflineAudioContext(1, 1, 44100); return VOX[k] = await new Promise((res, rej) => oc.decodeAudioData(ab, res, rej)) } catch (e) { return null } })();
+  return VOX[k];
+}
+function voxClip(){
+  const k = voxKey(); if (!k || !S) return null; const b = VOX[k], i = VOXMAP.words.indexOf(S.wall.w.toLowerCase());
+  if (!(b instanceof AudioBuffer) || i < 0) return null; const [t, d] = VOXMAP.t[k][i];
+  return {b, off:Math.max(0, t - .04), dur:d + .08};
+}
+function au(){
+  if (GAME) return null;
+  try {
+    if (!AU.c){
+      const c = AU.c = new (window.AudioContext || window.webkitAudioContext)();
+      AU.m = c.createGain(); AU.m.connect(c.destination); AU.bus = {};
+      for (const k of ['amb', 'fx', 'ui']){ AU.bus[k] = c.createGain(); AU.bus[k].connect(AU.m) }
+      applyVol(true);
+    }
+    if (AU.c.state === 'suspended') AU.c.resume();
+    if (!AU.started){ AU.started = true; if (AU.ready) setAmbience() }
+    return AU.c;
+  } catch (e) { return null }
+}
+function applyVol(now){
+  if (!AU.c) return; const t = AU.c.currentTime, v = opts.vol, tc = now ? 0 : .05;
+  const set = (g, x) => now ? g.gain.value = x : g.gain.setTargetAtTime(x, t, tc);
+  set(AU.m, opts.sound ? v.master : 0); for (const k of ['amb', 'fx', 'ui']) set(AU.bus[k], v[k]);
+}
+function edges(b){ const d = b.getChannelData(0); let s = 0, e = d.length - 1; while (s < e && Math.abs(d[s]) < 1e-4) s++; while (e > s && Math.abs(d[e]) < 1e-4) e--; return [s / b.sampleRate, e / b.sampleRate] }
+function setAmbience(){
+  if (GAME){ hw({a:'amb', k:opts.amb, v:AU.lvl}); return }
+  if (!AU.c || !AU.ready) return;
+  if (AU.loop){ const l = AU.loop; l.g.gain.setTargetAtTime(0, AU.c.currentTime, .15); setTimeout(() => { try { l.s.stop() } catch (e) {} }, 900); AU.loop = null }
+  const b = AU.b[opts.amb]; if (!b || opts.amb === 'off') return;
+  const s = AU.c.createBufferSource(); s.buffer = b; s.loop = true; const [a, z] = edges(b); s.loopStart = a; s.loopEnd = z;
+  const g = AU.c.createGain(); g.gain.value = 0; s.connect(g).connect(AU.bus.amb); s.start(0, a);
+  g.gain.setTargetAtTime(AU.lvl, AU.c.currentTime, .8); AU.loop = {s, g};
+}
+function ambLevel(v, tc = .6){ AU.lvl = v; if (GAME){ hw({a:'ambLevel', v, tc}); return } if (AU.loop) AU.loop.g.gain.setTargetAtTime(v, AU.c.currentTime, tc) }
+const TRACE = {glow:['glow', .38], candle:['candle', .9]};
+function traceStart(){
+  if (GAME){ AU.trG = true; hw({a:'trace', k:opts.trace, on:1}); return }
+  traceStop(0); const c = AU.c, t = TRACE[opts.trace]; if (!c || !t || !opts.sound || !AU.b[t[0]]) return;
+  const b = AU.b[t[0]], s = c.createBufferSource(); s.buffer = b; s.loop = true; const [a, z] = edges(b); s.loopStart = a; s.loopEnd = z; s.playbackRate.value = .9;
+  const g = c.createGain(); g.gain.value = 0; s.connect(g).connect(AU.bus.fx); s.start(0, a + Math.random() * (z - a) * .8);
+  g.gain.setTargetAtTime(t[1] * .5, c.currentTime, .04); AU.tr = {s, g, base:t[1]};
+}
+function traceMove(spd, f){
+  if (GAME){ const t = performance.now(); if (!AU.trG || t - (AU.trT || 0) < 40) return; AU.trT = t; hw({a:'traceMove', v:clamp(.4 + spd * .6, .4, 1), r:.9 + .32 * f}); return }
+  const tr = AU.tr; if (!tr) return; const t = AU.c.currentTime; tr.g.gain.setTargetAtTime(tr.base * clamp(.4 + spd * .6, .4, 1), t, .06); tr.s.playbackRate.setTargetAtTime(.9 + .32 * f, t, .08) }
+function traceStop(tc = .08){
+  if (GAME){ if (AU.trG){ AU.trG = false; hw({a:'trace', on:0, tc}) } return }
+  const tr = AU.tr; if (!tr) return; AU.tr = null; tr.g.gain.setTargetAtTime(0, AU.c.currentTime, tc || .01); setTimeout(() => { try { tr.s.stop() } catch (e) {} }, 500) }
+function play(k, {vol = 1, rate = 1, when = 0, off = 0, dur = 0, bus = 'fx'} = {}){
+  if (GAME){ if (typeof k === 'string' && opts.sound) hw({a:'play', k, v:vol, r:rate, w:when, b:bus}); return }
+  const c = AU.c, b = k instanceof AudioBuffer ? k : AU.b[k]; if (!c || !b || !opts.sound) return;
+  const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+  const g = c.createGain(); s.connect(g).connect(AU.bus[bus]); const t = c.currentTime + when;
+  if (dur){ const real = dur / rate; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.setValueAtTime(vol, t + Math.max(.02, real - .035)); g.gain.linearRampToValueAtTime(0, t + real); s.start(t, off, dur) }
+  else { g.gain.value = vol; s.start(t) }
+}
+const SFX = {
+  slip(){ play('crumble', {vol:.9}); play('nope', {vol:.55, when:.05}) },
+  wrongEnd(){ play('nope', {vol:.9}) },
+  rune(){ const o = RUNELIT.find(x => x[0] === opts.rune); if (!o || !o[2]) return; play(clip(o[2]), {vol:o[3]});
+    if (o[0] === 'answer'){ ambLevel(1.9, .12); setTimeout(() => S && (S.phase === 'trace' || S.phase === 'read') && ambLevel(1, .5), 900) } },
+  crumble(i){ play('crumble', {vol:.75, rate:.85 + Math.random() * .2, when:i * .16}) },
+  pick(){ play('focus', {vol:.9, bus:'ui'}) },
+  unpick(){ play('seloff', {vol:.8, bus:'ui'}) },
+  breathFail(){ play('fail1', {vol:.7, when:.3}) },
+  lost(){ play('fail2', {vol:.85}); ambLevel(.35, .8) },
+  shout(){ if (GAME){ if (S && S.wall.voice && opts.sound){ hw({a:'voice'}); return true } return false }
+    const c = opts.sound && AU.c ? voxClip() : null; if (c){ play(c.b, {vol:1, off:c.off, dur:c.dur}); return true } return false },
+  absorb(){ ambLevel(2.4, .7); play('soul', {vol:.5}); play('learn', {vol:1, when:2.05}); setTimeout(() => S && S.phase !== 'trace' && ambLevel(.12, 1.2), 2300) },
+  ok(){ play('ok', {vol:.55, bus:'ui'}) }, cancel(){ play('cancel', {vol:.7, bus:'ui'}) }, sel(){ play('selon', {vol:.7, bus:'ui'}) }
+};
+
+/* ---------- layout of one wall's word ---------- */
+function layout(word){
+  const ids = spell(word), gap = .26;
+  const tw = ids.reduce((a, id) => a + RUNES[id].w, 0) + gap * (ids.length - 1);
+  const hp = Math.min(300, 1180 / tw), top = WCY - hp / 2;
+  let x = WCX - tw * hp / 2;
+  return ids.map(id => {
+    const R = RUNES[id], ox = x + R.w * hp / 2; x += (R.w + gap) * hp;
+    const P = (a, b) => [ox + a * hp, top + b * hp];
+    const strokes = R.s.map(s => {
+      const gp = new Path2D(); const poly = [];
+      for (let i = 0; i < s.g.length; i += 2){ const q = P(s.g[i], s.g[i + 1]); poly.push(q); i ? gp.lineTo(q[0], q[1]) : gp.moveTo(q[0], q[1]) }
+      gp.closePath();
+      if (s.t === 'd') return {t:'d', g:gp, poly, c:P(s.c[0], s.c[1]), r:s.r * hp, done:false, acc:0};
+      const pts = []; for (let i = 0; i < s.p.length; i += 2) pts.push(P(s.p[i], s.p[i + 1]));
+      const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      return {t:'c', g:gp, poly, pts, cum, L:cum[cum.length - 1], w:s.w * hp, prog:0, done:false, acc:0, slips:0};
+    });
+    return {id, ox, top, hp, strokes, done:false, acc:0, clean:false, pre:false, named:false, glowT:0};
+  });
+}
+const tolOf = (r, s) => Math.max(24, r.hp * .1) + (s.w || 0) * .35;
+
+/* ---------- background: stone, epitaph rows, the word's carving ---------- */
+function carve(c, path, a = 1){
+  c.save(); c.globalAlpha = a;
+  c.save(); c.translate(1.6, 2.1); c.fillStyle = 'rgba(235,222,205,.13)'; c.fill(path); c.restore();
+  c.fillStyle = '#100e0c'; c.fill(path);
+  c.save(); c.clip(path); c.translate(2.8, 3.4); c.fillStyle = 'rgba(66,60,54,.92)'; c.fill(path); c.restore();
+  c.restore();
+}
+function noiseTex(w, h, r){ const n = document.createElement('canvas'); n.width = w; n.height = h; const x = n.getContext('2d'); const im = x.createImageData(w, h); for (let i = 0; i < w * h; i++){ const v = r() * 255; im.data[i * 4] = v; im.data[i * 4 + 1] = v * .97; im.data[i * 4 + 2] = v * .92; im.data[i * 4 + 3] = 255 } x.putImageData(im, 0, 0); return n }
+function buildBG(){
+  if (!S) return;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext('2d'); x.setTransform(K * DPR, 0, 0, K * DPR, 0, 0);
+  const r = rng(wi * 977 + 13);
+  let gr = x.createRadialGradient(WCX, WCY, 80, WCX, WCY, 1350);
+  gr.addColorStop(0, '#57524b'); gr.addColorStop(.45, '#3d3933'); gr.addColorStop(1, '#151311');
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  x.imageSmoothingEnabled = true;
+  for (const [nw, nh, a] of [[10, 6, .22], [36, 20, .2], [120, 68, .2], [400, 225, .22], [960, 540, .26]]){ x.globalAlpha = a; x.globalCompositeOperation = 'overlay'; x.drawImage(noiseTex(nw, nh, r), 0, 0, W, H) }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  // granite speckle
+  for (let i = 0; i < 5200; i++){ const l = r() < .5; x.fillStyle = l ? `rgba(225,215,200,${.04 + r() * .07})` : `rgba(8,7,6,${.08 + r() * .14})`; const z = .6 + r() * 1.6; x.fillRect(r() * W, r() * H, z, z) }
+  // weathered streaks and cracks
+  for (let k = 0; k < 9; k++){
+    let px = r() * W, py = r() * H, a = r() * 6.28; const pts = [[px, py]];
+    for (let i = 0; i < 14; i++){ a += (r() - .5) * .9; px += Math.cos(a) * (20 + r() * 40); py += Math.sin(a) * (20 + r() * 40); pts.push([px, py]) }
+    const path = new Path2D(); pts.forEach((p, i) => i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1]));
+    x.lineWidth = 1 + r() * 1.6; x.strokeStyle = 'rgba(12,10,9,.55)'; x.stroke(path);
+    x.save(); x.translate(1, 1.4); x.lineWidth = 1; x.strokeStyle = 'rgba(230,220,205,.07)'; x.stroke(path); x.restore();
+  }
+  // epitaph rows above and below (the rest of the wall's text)
+  for (const [ry, rh, a] of [[50, 130, .55], [605, 120, .5], [760, 120, .45], [915, 120, .4]]){
+    let px = -30 + r() * 40;
+    while (px < 1960){
+      const id = ORDER[r() * ORDER.length | 0], R = RUNES[id], ox = px + R.w * rh / 2;
+      for (const s of R.s){ const p = new Path2D(); for (let i = 0; i < s.g.length; i += 2){ const qx = ox + s.g[i] * rh, qy = ry + s.g[i + 1] * rh; i ? p.lineTo(qx, qy) : p.moveTo(qx, qy) } p.closePath(); carve(x, p, a) }
+      px += (R.w + .28) * rh + (r() < .2 ? rh * .5 : 0);
+    }
+  }
+  for (const R of S.runes) for (const s of R.strokes) carve(x, s.g, 1);
+  // vignette
+  gr = x.createRadialGradient(WCX, WCY + 40, 300, WCX, WCY + 40, 1250);
+  gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,.78)');
+  x.fillStyle = gr; x.fillRect(0, 0, W, H);
+  bg = c;
+}
+function fit(){
+  const v = $('view').getBoundingClientRect();
+  K = Math.min(v.width / W, v.height / H) || .5;
+  stage.style.transform = `translate(-50%,-50%) scale(${K})`;
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.max(2, Math.round(W * K * DPR)); cv.height = Math.max(2, Math.round(H * K * DPR));
+  buildBG();
+}
+
+/* ---------- UI pieces ---------- */
+function corners(){ document.querySelectorAll('.dd-page').forEach(p => { if (!p.querySelector('.cn')) p.insertAdjacentHTML('beforeend', '<i class="cn tl"></i><i class="cn tr"></i><i class="cn bl"></i><i class="cn br"></i>') }) }
+let noteTimer = 0;
+function note(t, warn = false, hold = 0){ const n = $('note'); n.textContent = t; n.classList.toggle('warn', warn); clearTimeout(noteTimer); if (hold) noteTimer = setTimeout(() => { n.textContent = S && S.base ? S.base : ''; n.classList.remove('warn') }, hold) }
+function setBase(t){ S.base = t; note(t) }
+function renderHdr(){
+  const w = S.wall, known = (S.phase === 'absorb' || S.phase === 'result') && !S.failed;
+  // like the vanilla wall, the shout stays unknown until its word is learned
+  $('shout').textContent = known ? w.s : 'Unknown shout';
+  $('loc').textContent = w.loc; $('loc').classList.toggle('long', w.loc.length > 19);
+  const order = ['trace', 'read', 'absorb'], cur = S.phase === 'result' ? 3 : S.phase === 'shout' ? 1 : order.indexOf(S.phase);
+  document.querySelectorAll('#steps .dd-tab').forEach((el, i) => { el.classList.toggle('on', i === cur); el.classList.toggle('done', i < cur) });
+  $('wordno').textContent = known ? `Word ${w.n} of 3 · ${w.w}, “${w.m}”` : GAME ? 'Its word sleeps in the stone' : `Wall ${wi + 1} of ${WALLS.length} · its word sleeps in the stone`;
+}
+let fresh = new Set();
+function renderCodex(){ fresh.clear() }   // learned runes are remembered, but there is no codex on screen
+function renderMarks(){
+  const m = $('marks');
+  if (S.phase === 'trace'){
+    m.innerHTML = S.runes.map(r => `<div class="mk" style="left:${r.ox}px;top:${r.top + r.hp + 16}px">${r.pre ? '<span class="dd-chip">Known</span>' : r.done ? `<span class="pct${r.clean ? ' clean' : ''}">${Math.round(r.acc * 100)}%</span>` : ''}</div>`).join('');
+    return;
+  }
+  m.innerHTML = S.runes.map((r, i) => { const sl = S.slots ? S.slots[i] : {lock:true}; const txt = sl.lock ? r.id : sl.tile ? sl.tile.id : '';
+    return `<div class="mk" style="left:${r.ox}px;top:${r.top + r.hp + 14}px"><button class="slot${sl.lock ? ' lock' : ''}${sl.lock && sl.pre ? ' known' : ''}${S.sel === i && !sl.lock ? ' sel' : ''}${sl.fx ? ' ' + sl.fx : ''}" data-s="${i}" ${sl.lock ? 'tabindex="-1"' : ''} aria-label="Rune ${i + 1}">${txt}</button></div>` }).join('');
+  S.slots && S.slots.forEach(s => s.fx = '');
+}
+function renderRead(){
+  $('meaning').textContent = S.wall.m.toUpperCase();
+  $('tray').innerHTML = S.tiles.map((t, i) => `<button class="tile${t.used ? ' used' : ''}${t.near ? ' near' : ''}${t.gone ? ' gone' : ''}${t.crumb ? ' crumb' : ''}" data-t="${i}" ${t.gone || t.used ? 'disabled' : ''}>${t.id}</button>`).join('');
+  S.tiles.forEach(t => t.crumb = false);
+  $('breaths').innerHTML = 'Breaths ' + [0, 1, 2].map(i => `<i class="${i < 3 - S.breaths ? 'spent' : ''}"></i>`).join('');
+  $('speak').disabled = S.slots.some(s => !s.lock && !s.tile);
+}
+
+/* ---------- a wall session ---------- */
+function startWall(i, msg){
+  const wall = typeof i === 'object' ? i : WALLS[i]; if (typeof i !== 'object') wi = i;
+  S = {wall, runes:layout(wall.w), phase:'trace', breaths:3, speaks:0, act:null, flash:null, shake:0, t:now, base:'', learned:[], absorbT:0};
+  for (const r of S.runes){
+    if (lvl(r.id) === 2){ r.named = true; if (opts.fill){ r.pre = true; r.done = true; r.acc = 1; r.strokes.forEach(s => { s.done = true; s.acc = 1; if (s.t === 'c') s.prog = s.L }) } }
+  }
+  parts = []; $('read').hidden = true; hideResult(); loadVox();
+  ambLevel(1, .5);
+  buildBG(); renderHdr(); renderMarks(); renderCodex(); save();
+  if (S.runes.every(r => r.done)){ setBase('You read it at a glance: you already know every rune.'); setTimeout(() => S && S.wall === wall && S.phase === 'trace' && shoutWord(), 1300) }
+  else if (msg) note(msg, false, 2600), S.base = introText();
+  else setBase(introText());
+}
+const introText = () => S.runes.some(r => r.pre) ? 'Runes you know glow already. Rake the rest: each claw mark from its deep end to its tail, and tap the diamonds.' : 'The word stirs in the stone. Rake each claw mark from its deep end to its tail, and tap the diamonds.';
+
+function nextStroke(){ for (const r of S.runes){ if (r.done) continue; for (const s of r.strokes) if (!s.done) return [r, s] } return [null, null] }
+function project(s, p, lo, hi){
+  let best = {d:1e9, s:0};
+  for (let i = 1; i < s.pts.length; i++){
+    const a = s.pts[i - 1], b = s.pts[i], s0 = s.cum[i - 1], s1 = s.cum[i];
+    if (s1 < lo || s0 > hi) continue;
+    const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1;
+    let u = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2);
+    let sv = s0 + u * (s1 - s0);
+    if (sv < lo){ sv = lo; u = (lo - s0) / (s1 - s0 || 1) } if (sv > hi){ sv = hi; u = (hi - s0) / (s1 - s0 || 1) }
+    const qx = a[0] + vx * u, qy = a[1] + vy * u, d = Math.hypot(p[0] - qx, p[1] - qy);
+    if (d < best.d) best = {d, s:sv, x:qx, y:qy};
+  }
+  return best;
+}
+function sp(e){ const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H] }
+
+function down(e){
+  au();
+  if (!S || S.phase !== 'trace') return;
+  const p = sp(e); let best = null;
+  for (const r of S.runes){ if (r.done) continue;
+    for (const s of r.strokes){ if (s.done) continue; const tol = tolOf(r, s);
+      if (s.t === 'd'){ const d = Math.hypot(p[0] - s.c[0], p[1] - s.c[1]); const R = Math.max(30, s.r * 1.4); if (d < R && (!best || d < best.d)) best = {r, s, d, R} }
+      else { const q = project(s, p, 0, s.L * .2); if (q.d < tol * .95 && (!best || q.d < best.d)) best = {r, s, d:q.d, q} }
+    } }
+  if (!best){
+    for (const r of S.runes) for (const s of r.strokes){ if (s.done || s.t !== 'c') continue; const q = project(s, p, s.L * .75, s.L); if (q.d < tolOf(r, s)){ S.flash = {s, t:now}; SFX.wrongEnd(); note('That end is the tail. Claw marks are raked from their deep end.', true, 2200); return } }
+    return;
+  }
+  const {r, s} = best;
+  if (s.t === 'd'){
+    s.acc = clamp(1 - Math.max(0, best.d - 8) / (best.R * 1.2)); s.done = true;
+    spark(s.c[0], s.c[1], 14, 1.2); strokeDone(r);
+    return;
+  }
+  try { cv.setPointerCapture(e.pointerId) } catch (er) {}
+  S.act = {r, s, dev:0, adv:0, last:p, lt:now, tol:tolOf(r, s)}; s.prog = best.q.s; cv.classList.add('rake'); traceStart();
+}
+function move(e){
+  const p = sp(e); ptr = p;
+  const a = S && S.act; if (!a) return;
+  const s = a.s, spd = Math.hypot(p[0] - a.last[0], p[1] - a.last[1]) / Math.max(1, now - a.lt);
+  a.last = p; a.lt = now;
+  const q = project(s, p, Math.max(0, s.prog - 12), s.prog + Math.max(70, s.L * .4));
+  if (q.d > a.tol){ slip(a); return }
+  if (q.s > s.prog){ a.dev += q.d * (q.s - s.prog); a.adv += q.s - s.prog; s.prog = q.s;
+    if (!RM && Math.random() < .55) parts.push({x:q.x, y:q.y, vx:(Math.random() - .5) * .8, vy:-Math.random() * .6, life:0, max:600 + Math.random() * 500, k:'dust', z:1 + Math.random() * 2.2}) }
+  traceMove(spd, s.prog / s.L);
+  if (s.prog >= s.L * .97) finishStroke(a);
+}
+function up(){
+  const a = S && S.act; if (!a) return;
+  if (a.s.prog >= a.s.L * .88) finishStroke(a);
+  else { a.s.prog = 0; S.act = null; endRake(); note('Rake the whole mark in one pull.', true, 1800) }
+}
+function endRake(){ cv.classList.remove('rake'); traceStop() }
+function slip(a){ a.s.prog = 0; a.s.slips++; S.act = null; S.shake = now; endRake(); SFX.slip(); spark(a.last[0], a.last[1], 10, .7, 'dust'); note('The claw slipped. Rake that mark again from its deep end.', true, 2200) }
+function finishStroke(a){
+  const s = a.s; s.prog = s.L; s.done = true; S.act = null; endRake();
+  const md = a.adv ? a.dev / a.adv : 0;
+  s.acc = clamp(1 - Math.max(0, md - 6) / (a.tol * .85)) * Math.pow(.9, s.slips);
+  const e = s.pts[s.pts.length - 1]; spark(e[0], e[1], 12, 1);
+  strokeDone(a.r);
+}
+function strokeDone(r){
+  if (!r.strokes.every(s => s.done)){ renderMarks(); return }
+  r.done = true; r.glowT = now;
+  r.acc = r.strokes.reduce((t, s) => t + s.acc, 0) / r.strokes.length; r.clean = r.acc >= .85;
+  if (learn(r.id, 1)) fresh.add(r.id);
+  for (const s of r.strokes){ const q = s.t === 'd' ? s.c : s.pts[s.pts.length >> 1]; spark(q[0], q[1], 10, 1.4) }
+  renderMarks(); renderCodex(); save();
+  note(r.clean ? `Clean strokes. The rune whispers to you (${Math.round(r.acc * 100)}%).` : `Rune traced (${Math.round(r.acc * 100)}%). Cleaner strokes make the stone whisper.`, false, 2400);
+  if (S.runes.every(x => x.done)){ SFX.rune(); setTimeout(() => { if (!S || S.phase !== 'trace') return; S.runes.every(x => x.named) ? shoutWord() : startRead() }, 1000) }
+}
+
+/* ---------- reading ---------- */
+function startRead(){
+  S.phase = 'read'; S.sel = -1;
+  const need = S.runes.filter(r => !r.named);
+  const pool = shuffle(ORDER.filter(id => !S.runes.some(r => r.id === id)));
+  S.tiles = shuffle([...need.map(r => ({id:r.id})), ...pool.slice(0, 5).map(id => ({id, decoy:true}))]);
+  S.slots = S.runes.map(r => r.named ? {lock:true, pre:true} : {tile:null});
+  renderHdr(); renderMarks(); renderRead(); $('read').hidden = false;
+  const clean = need.filter(r => r.clean).length;
+  setBase(`Name the ${need.length === 1 ? 'rune' : need.length + ' runes'} you don't know yet. Pick sounds below, then speak. Its meaning is your clue.`);
+  if (clean){
+    const decoys = shuffle(S.tiles.filter(t => t.decoy)).slice(0, clean);
+    decoys.forEach((t, i) => setTimeout(() => { if (S.phase !== 'read') return; t.gone = true; t.crumb = true; if (!i) SFX.crumble(0); renderRead() }, 700 + i * 420));
+    setTimeout(() => S.phase === 'read' && note(`Your clean strokes made the stone whisper: ${clean === 1 ? 'one wrong sound crumbles' : clean + ' wrong sounds crumble'}.`, false, 3200), 700);
+  }
+}
+function pickTile(i){
+  const t = S.tiles[i]; if (!t || t.used || t.gone) return; au();
+  let k = S.sel >= 0 && !S.slots[S.sel].lock && !S.slots[S.sel].tile ? S.sel : S.slots.findIndex(s => !s.lock && !s.tile);
+  if (k < 0) return;
+  S.slots[k].tile = t; t.used = true; S.sel = -1; SFX.pick(); renderMarks(); renderRead();
+}
+function clickSlot(i){
+  const sl = S.slots[i]; if (!sl || sl.lock) return;
+  au(); if (sl.tile){ sl.tile.used = false; sl.tile = null; S.sel = i; SFX.unpick() } else S.sel = S.sel === i ? -1 : i;
+  renderMarks(); renderRead();
+}
+function speak(){
+  if (S.phase !== 'read' || S.slots.some(s => !s.lock && !s.tile)) return;
+  S.speaks++; let ok = true;
+  S.slots.forEach((sl, i) => { if (sl.lock) return; const r = S.runes[i];
+    if (sl.tile.id === r.id){ sl.lock = true; r.named = true; if (learn(r.id, 2)) { fresh.add(r.id); S.learned.push(r.id) } } });
+  S.slots.forEach((sl, i) => { if (sl.lock) return; ok = false; const t = sl.tile;
+    const inWord = S.runes.some((r, j) => !S.slots[j].lock && r.id === t.id);
+    if (inWord){ t.near = true; sl.fx = 'near' } else { t.gone = true; sl.fx = 'miss' }
+    t.used = false; sl.tile = null; });
+  renderCodex(); save();
+  if (ok){ renderMarks(); renderRead(); $('speak').disabled = true; note('The word answers your voice.'); shoutWord(); return }
+  S.breaths--; renderMarks(); renderRead();
+  if (S.breaths <= 0){ setTimeout(fail, 900); return }
+  SFX.breathFail();
+  note(S.breaths === 1 ? 'One breath left. Amber sounds belong to another rune of this word.' : 'Not quite. Green runes are right; amber sounds belong to another rune; struck-out sounds are not in the word.', true, 0);
+}
+
+/* ---------- the shout: a beat after Speak, the Dragonborn says the word, then it flows in ---------- */
+const SHOUT_WAIT = 700, SHOUT_LEN = 1350;
+function shoutWord(){
+  if (!S || S.phase === 'shout' || S.phase === 'absorb' || S.phase === 'result') return;
+  const s0 = S; s0.phase = 'shout'; renderHdr();
+  setTimeout(() => {
+    if (S !== s0 || S.phase !== 'shout') return;
+    $('read').hidden = true; note(''); S.base = '';
+    if (SFX.shout()){ S.shoutT = now; setTimeout(() => S === s0 && absorb(), SHOUT_LEN) }
+    else absorb();
+  }, SHOUT_WAIT);
+}
+
+/* ---------- absorbing the word ---------- */
+function absorb(){
+  if (!S || S.phase === 'absorb' || S.phase === 'result') return;
+  S.phase = 'absorb'; S.absorbT = now; $('read').hidden = true; if (GAME) hw({a:'learned'});
+  for (const r of S.runes){ r.named = true; if (learn(r.id, 2)){ fresh.add(r.id); if (!S.learned.includes(r.id)) S.learned.push(r.id) } }
+  S.slots = S.runes.map(() => ({lock:true}));
+  renderHdr(); renderMarks(); renderCodex(); save(); note(''); S.base = '';
+  SFX.absorb(); setTimeout(() => S && S.phase === 'absorb' && showResult(true), 3000);
+}
+function fail(){ if (S.phase !== 'read') return; S.failed = true; SFX.lost(); S.phase = 'result'; $('read').hidden = true; renderHdr(); note(''); S.base = ''; showResult(false) }
+function grade(){
+  const hand = S.runes.filter(r => !r.pre);
+  const tr = hand.length ? hand.reduce((t, r) => t + r.acc, 0) / hand.length : null;
+  if (tr === null && S.speaks === 0) return {g:'fluent', tr};
+  if ((tr === null || tr >= .9) && S.speaks <= 1) return {g:'perfect', tr};
+  if ((tr === null || tr >= .7) && S.speaks <= 2) return {g:'clean', tr};
+  return {g:'rough', tr};
+}
+function showResult(ok){
+  S.phase = 'result'; renderHdr(); $('marks').innerHTML = '';
+  const w = S.wall, gd = grade();
+  $('rTitle').textContent = ok ? 'Word learned' : 'The word slips away';
+  $('rGlyphs').innerHTML = S.runes.map(r => glyphSVG(r.id)).join('');
+  $('rWord').textContent = ok ? w.w : S.runes.map((r, i) => S.slots && S.slots[i] && S.slots[i].lock ? r.id : '?').join(' ');
+  $('rMean').textContent = w.m.toUpperCase();
+  const breath = S.speaks === 0 ? 'Not needed' : ok ? ['First breath', 'Second breath', 'Last breath'][S.speaks - 1] : 'Out of breath';
+  const nr = S.learned.length ? `<span class="runes">${S.learned.map(id => `<em>${glyphSVG(id)}${id}</em>`).join('')}</span>` : '<b>None</b>';
+  $('rRows').innerHTML = `<div><span>Tracing</span><b>${gd.tr === null ? 'Read at a glance' : Math.round(gd.tr * 100) + '%'}</b></div><div><span>Reading</span><b>${breath}</b></div><div><span>New runes</span>${nr}</div>`;
+  const gc = ok ? gd.g : 'fail';
+  $('rGrade').className = 'dd-chip ' + gc;
+  $('rGrade').textContent = {fluent:'Fluent', perfect:'Perfect reading', clean:'Clean reading', rough:'Rough reading', fail:'Lost'}[gc];
+  $('rBonus').textContent = !ok ? 'Runes you named correctly stay with you. Study the wall again when you are ready.'
+    : gc === 'perfect' || gc === 'fluent' ? `Bonus: ${w.s} recovers 5% faster.` : 'A perfect reading would make this shout recover 5% faster.';
+  $('again').classList.toggle('main', !ok); $('next').classList.toggle('main', ok);
+  if (GAME){ $('again').hidden = ok; $('next').textContent = ok ? 'Continue' : 'Step away' }
+  const res = $('result'); res.hidden = false; requestAnimationFrame(() => res.classList.add('show'));
+  renderCodex();
+}
+function hideResult(){ const r = $('result'); r.classList.remove('show'); r.hidden = true }
+
+/* ---------- particles ---------- */
+function spark(x, y, n, pw = 1, k = 'spark'){ if (RM) n = Math.ceil(n / 3); for (let i = 0; i < n; i++){ const a = Math.random() * 6.28, v = (.4 + Math.random() * 1.6) * pw; parts.push({x, y, vx:Math.cos(a) * v, vy:Math.sin(a) * v - (k === 'dust' ? .5 : 0), life:0, max:400 + Math.random() * 600, k, z:1 + Math.random() * 2}) } }
+function samplePoint(r){ const s = r.strokes[Math.random() * r.strokes.length | 0]; if (s.t === 'd') return s.c.slice(); const d = Math.random() * s.L; let i = 1; while (i < s.cum.length - 1 && s.cum[i] < d) i++; const a = s.pts[i - 1], b = s.pts[i], u = (d - s.cum[i - 1]) / (s.cum[i] - s.cum[i - 1] || 1); return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u] }
+
+/* ---------- drawing ---------- */
+function sweepClip(s){
+  // area covering the stroke from its head up to the current progress
+  const R = s.w * 1.6 + 14, n = s.pts.length, upto = s.prog;
+  const pts = [], nor = [];
+  const t0 = [s.pts[1][0] - s.pts[0][0], s.pts[1][1] - s.pts[0][1]], l0 = Math.hypot(...t0) || 1;
+  pts.push([s.pts[0][0] - t0[0] / l0 * R, s.pts[0][1] - t0[1] / l0 * R]);
+  for (let i = 0; i < n; i++){ if (s.cum[i] > upto){ const a = s.pts[i - 1], b = s.pts[i], u = (upto - s.cum[i - 1]) / (s.cum[i] - s.cum[i - 1] || 1); pts.push([a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]); break } pts.push(s.pts[i]) }
+  for (let i = 0; i < pts.length; i++){ const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1]; const l = Math.hypot(tx, ty) || 1; nor.push([-ty / l, tx / l]) }
+  const p = new Path2D();
+  pts.forEach((q, i) => i ? p.lineTo(q[0] + nor[i][0] * R, q[1] + nor[i][1] * R) : p.moveTo(q[0] + nor[i][0] * R, q[1] + nor[i][1] * R));
+  for (let i = pts.length - 1; i >= 0; i--) p.lineTo(pts[i][0] - nor[i][0] * R, pts[i][1] - nor[i][1] * R);
+  p.closePath(); return p;
+}
+// The word's glows, drawn once (at this canvas size) and stamped each frame: the latent glow of every mark, and each
+// mark lit. Shadow blur is costly in Magelight's page engine, so it's never used per frame.
+function latentLayer(k){
+  if (S.lat && S.latK === k) return S.lat;
+  const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height;
+  const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, 0, 0);
+  x.shadowColor = 'rgba(110,180,255,.9)'; x.shadowBlur = 12;
+  for (const r of S.runes) for (const s of r.strokes){ x.fillStyle = 'rgba(140,195,255,.1)'; x.fill(s.g); x.strokeStyle = 'rgba(165,212,255,.52)'; x.lineWidth = 1.3; x.stroke(s.g) }
+  S.lat = c; S.latK = k; return c;
+}
+function strokeSprite(s, k){
+  if (s.sp && s.sp.k === k) return s.sp;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const q of s.poly){ x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]) }
+  const M = Math.ceil(44 / k), w = x1 - x0 + 2 * M, h = y1 - y0 + 2 * M;
+  const c = document.createElement('canvas'); c.width = Math.max(2, Math.ceil(w * k)); c.height = Math.max(2, Math.ceil(h * k));
+  const x = c.getContext('2d'); x.setTransform(k, 0, 0, k, -(x0 - M) * k, -(y0 - M) * k);
+  x.shadowColor = 'rgba(120,195,255,.95)'; x.shadowBlur = 28; x.fillStyle = 'rgba(200,232,255,.78)'; x.fill(s.g);
+  return s.sp = {c, x:x0 - M, y:y0 - M, w, h, k};
+}
+function draw(){
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  if (bg) g.drawImage(bg, 0, 0); else { g.fillStyle = '#111'; g.fillRect(0, 0, cv.width, cv.height) }
+  if (!S) return;
+  const k = K * DPR; let ox = 0, oy = 0;
+  if (S.shake && now - S.shake < 180 && !RM){ ox = (Math.random() - .5) * 8; oy = (Math.random() - .5) * 6 }
+  const sh = S.shoutT ? (now - S.shoutT) / 1000 : -1, boom = sh >= 0 && sh < 1.6 ? Math.exp(-sh * 2.4) : 0;
+  if (boom > .05 && !RM){ ox += (Math.random() - .5) * 16 * boom; oy += (Math.random() - .5) * 11 * boom }
+  g.setTransform(k, 0, 0, k, ox * k, oy * k);
+  const ab = !S.failed && (S.phase === 'absorb' || S.phase === 'result') ? (now - S.absorbT) / 1000 : -1;
+  const pulse = .5 + .5 * Math.sin(now / 850);
+  const life = ab < 0 ? 1 + 1.3 * boom : ab < 2.1 ? 1 + ab * .9 : Math.max(0, 2.9 - (ab - 2.1) * 2.4);
+  const learnedDim = 1;
+  // halo
+  const hx = g.createRadialGradient(WCX, WCY, 30, WCX, WCY, 700);
+  hx.addColorStop(0, `rgba(120,185,255,${(.11 + .05 * pulse) * Math.min(1.8, life) * learnedDim})`); hx.addColorStop(1, 'rgba(120,185,255,0)');
+  g.fillStyle = hx; g.fillRect(0, 0, W, H);
+  const [nr, ns] = S.phase === 'trace' ? nextStroke() : [null, null];
+  // latent glow of the word in the stone
+  const la = ab > 2.1 ? Math.min(1, life) : 1, lat = latentLayer(k);
+  if (lat){ g.save(); g.setTransform(1, 0, 0, 1, ox * k, oy * k); g.globalAlpha = (.62 + .38 * pulse) * la; g.drawImage(lat, 0, 0); g.restore() }
+  for (const r of S.runes){
+    const rg = r.done ? (now - r.glowT < 900 ? 1 + (1 - (now - r.glowT) / 900) * 1.2 : 1) : 0;
+    for (const s of r.strokes){
+      const lit = s.done || (s.t === 'c' && s.prog > 0);
+      if (!lit || life <= 0) continue;
+      const sp = strokeSprite(s, k), inten = Math.min(2.6, (s.done ? Math.max(1, rg) : 1) * life);
+      g.save();
+      if (!s.done) g.clip(sweepClip(s));
+      g.globalAlpha = Math.min(1, inten); g.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h);
+      if (inten > 1){ g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, (inten - 1) * .7); g.drawImage(sp.c, sp.x, sp.y, sp.w, sp.h) }
+      g.restore();
+    }
+  }
+  // guides
+  if (S.phase === 'trace' && ns && !S.act && opts.guides){
+    const a = .55 + .45 * Math.sin(now / 260);
+    if (ns.t === 'd'){ g.strokeStyle = `rgba(255,186,120,${a})`; g.lineWidth = 2.5; g.beginPath(); g.arc(ns.c[0], ns.c[1], Math.max(18, ns.r * 1.3) + 4 * a, 0, 6.29); g.stroke() }
+    else {
+      g.save(); g.setLineDash([6, 9]); g.lineDashOffset = -now / 40; g.strokeStyle = 'rgba(255,200,150,.42)'; g.lineWidth = 2;
+      g.beginPath(); ns.pts.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); g.restore();
+      const e = ns.pts[ns.pts.length - 1], b = ns.pts[ns.pts.length - 2], an = Math.atan2(e[1] - b[1], e[0] - b[0]);
+      g.strokeStyle = 'rgba(255,200,150,.55)'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(e[0] - 13 * Math.cos(an - .5), e[1] - 13 * Math.sin(an - .5)); g.lineTo(e[0], e[1]); g.lineTo(e[0] - 13 * Math.cos(an + .5), e[1] - 13 * Math.sin(an + .5)); g.stroke();
+      const h = ns.pts[0]; const rr = 11 + 5 * a;
+      const hg = g.createRadialGradient(h[0], h[1], 0, h[0], h[1], rr * 2.2); hg.addColorStop(0, `rgba(255,150,90,${.6 * a})`); hg.addColorStop(1, 'rgba(255,150,90,0)'); g.fillStyle = hg; g.beginPath(); g.arc(h[0], h[1], rr * 2.2, 0, 6.29); g.fill();
+      g.strokeStyle = `rgba(255,190,130,${.5 + .5 * a})`; g.lineWidth = 2.5; g.beginPath(); g.arc(h[0], h[1], rr, 0, 6.29); g.stroke();
+    }
+  }
+  if (S.flash && now - S.flash.t < 1100){ const s = S.flash.s, h = s.pts[0], f = 1 - (now - S.flash.t) / 1100; g.strokeStyle = `rgba(255,120,90,${f})`; g.lineWidth = 3; g.beginPath(); g.arc(h[0], h[1], 14 + (1 - f) * 16, 0, 6.29); g.stroke() }
+  // the claw point while raking
+  if (S.act){ const s = S.act.s; const q = project(s, s.pts[0], s.prog, s.prog); const tip = q.x !== undefined ? [q.x, q.y] : s.pts[0];
+    const tg = g.createRadialGradient(tip[0], tip[1], 0, tip[0], tip[1], 26); tg.addColorStop(0, 'rgba(255,255,255,.95)'); tg.addColorStop(.25, 'rgba(170,215,255,.7)'); tg.addColorStop(1, 'rgba(120,180,255,0)'); g.fillStyle = tg; g.beginPath(); g.arc(tip[0], tip[1], 26, 0, 6.29); g.fill() }
+  if (ptr && S.phase === 'trace' && cv.classList.contains('rake')){ g.strokeStyle = 'rgba(196,148,106,.9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(ptr[0], ptr[1], 9, 0, 6.29); g.stroke(); g.fillStyle = '#b8281c'; g.beginPath(); g.arc(ptr[0], ptr[1], 2.5, 0, 6.29); g.fill() }
+  // absorb: wisps stream out of the runes toward you
+  if (S.phase === 'absorb' && ab < 2.1 && !RM){ for (let i = 0; i < 9; i++){ const r = S.runes[Math.random() * S.runes.length | 0]; const p = samplePoint(r); parts.push({x:p[0], y:p[1], vx:(Math.random() - .5) * 1.5, vy:(Math.random() - .5) * 1.5, life:0, max:1500, k:'wisp', z:1.5 + Math.random() * 2.5, px:p[0], py:p[1]}) } }
+  drawParts();
+  if (ab > 1.7 && ab < 2.9){ const f = ab < 2.1 ? (ab - 1.7) / .4 : 1 - (ab - 2.1) / .8; g.fillStyle = `rgba(215,235,255,${.42 * clamp(f)})`; g.fillRect(-20, -20, W + 40, H + 40) }
+}
+let last = 0;
+function drawParts(){
+  const dt = Math.min(50, now - last);
+  g.save(); g.globalCompositeOperation = 'lighter';
+  parts = parts.filter(p => (p.life += dt) < p.max);
+  for (const p of parts){
+    const f = 1 - p.life / p.max;
+    if (p.k === 'wisp'){
+      const tx = WCX + Math.sin(p.life / 160 + p.z) * 60, ty = 1220; const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+      const acc = .02 + p.life / 1500 * .12; p.vx += dx / d * acc * dt + (-dy / d) * .02 * dt; p.vy += dy / d * acc * dt; p.vx *= .97; p.vy *= .97;
+      p.px = p.x; p.py = p.y; p.x += p.vx * dt * .06; p.y += p.vy * dt * .06;
+      g.strokeStyle = `rgba(150,205,255,${.55 * f})`; g.lineWidth = p.z; g.beginPath(); g.moveTo(p.px, p.py); g.lineTo(p.x + p.vx * .6, p.y + p.vy * .6); g.stroke();
+    } else if (p.k === 'dust'){
+      p.vy += .0016 * dt; p.x += p.vx * dt * .06; p.y += p.vy * dt * .06;
+      g.globalCompositeOperation = 'source-over'; g.fillStyle = `rgba(150,138,122,${.7 * f})`; g.fillRect(p.x, p.y, p.z, p.z); g.globalCompositeOperation = 'lighter';
+    } else {
+      p.vx *= .985; p.vy = p.vy * .985 + .0009 * dt; p.x += p.vx * dt * .06; p.y += p.vy * dt * .06;
+      g.fillStyle = `rgba(170,215,255,${.9 * f})`; g.beginPath(); g.arc(p.x, p.y, p.z * f + .4, 0, 6.29); g.fill();
+    }
+  }
+  g.restore(); last = now;
+}
+function loop(t){ now = t; draw(); requestAnimationFrame(loop) }
+
+/* ---------- wiring ---------- */
+function setOpt(k, v){ opts[k] = v; const el = {guides:'oGuides', fill:'oFill', sound:'oSound'}[k]; $(el).classList.toggle('on', v); if (k === 'sound') applyVol(); save() }
+function buildPickers(){ for (const [o, list] of [['rune', RUNELIT], ['race', RACES]]) document.querySelector(`#snd .dd-seg[data-o="${o}"]`).innerHTML = list.map(x => `<button data-a="${x[0]}">${x[1]}</button>`).join('') }
+function paintVol(){
+  document.querySelectorAll('#snd input[type=range]').forEach(el => { const k = el.dataset.k; el.value = Math.round(opts.vol[k] * 100); el.style.setProperty('--v', el.value + '%'); document.querySelector(`#snd b[data-for="${k}"]`).textContent = el.value + '%' });
+  document.querySelectorAll('#snd .dd-seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.a === opts[g.dataset.o])));
+  document.querySelector('#snd .dd-seg.race').classList.toggle('dim', opts.voice === 'off');
+}
+function sndPanel(open){ const p = $('snd'); p.hidden = !open; $('sndBtn').setAttribute('aria-expanded', open); $('sndBtn').classList.toggle('main', open) }
+function bind(){
+  if (window.PointerEvent){
+    cv.addEventListener('pointerdown', down); cv.addEventListener('pointermove', move);
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => { ptr = null });
+  } else { cv.addEventListener('mousedown', down); addEventListener('mousemove', move); addEventListener('mouseup', up) }
+  $('oGuides').parentElement.addEventListener('click', e => { e.preventDefault(); setOpt('guides', !opts.guides) });
+  $('oFill').parentElement.addEventListener('click', e => { e.preventDefault(); setOpt('fill', !opts.fill); startWall(wi) });
+  $('oSound').parentElement.addEventListener('click', e => { e.preventDefault(); au(); setOpt('sound', !opts.sound) });
+  $('sndBtn').addEventListener('click', () => { au(); sndPanel($('snd').hidden) });
+  document.addEventListener('pointerdown', e => { if (!$('snd').hidden && !$('snd').contains(e.target) && e.target !== $('sndBtn')) sndPanel(false) });
+  $('snd').addEventListener('input', e => { const el = e.target; if (!el.dataset.k) return; au(); opts.vol[el.dataset.k] = el.value / 100; paintVol(); applyVol(); save() });
+  $('snd').addEventListener('change', e => { const k = e.target.dataset.k; if (k === 'ui') SFX.pick(); else if (k === 'fx' || k === 'master') SFX.rune() });
+  $('snd').addEventListener('click', e => { const b = e.target.closest('.dd-seg button'); if (!b) return; au(); const o = b.parentElement.dataset.o; opts[o] = b.dataset.a; paintVol(); save();
+    if (o === 'amb') setAmbience(); else if (o === 'rune') SFX.rune(); else if (o === 'voice' || o === 'race'){ const p = S && loadVox(); p && Promise.resolve(p).then(() => SFX.shout()) } else if (o === 'trace'){ traceStart(); traceMove(.6, .5); setTimeout(() => traceStop(.15), 1100) } });
+  $('reset').addEventListener('click', () => { codex = []; startWall(0, 'Progress reset. Every rune is new again.') });
+  $('marks').addEventListener('click', e => { const b = e.target.closest('.slot'); if (b && S.phase === 'read') clickSlot(+b.dataset.s) });
+  $('tray').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b && S.phase === 'read') pickTile(+b.dataset.t) });
+  $('clear').addEventListener('click', () => { S.slots.forEach(s => { if (!s.lock && s.tile){ s.tile.used = false; s.tile = null } }); S.sel = -1; renderMarks(); renderRead() });
+  $('speak').addEventListener('click', speak);
+  $('next').addEventListener('click', () => { au(); SFX.ok(); if (GAME) hw({a:'close'}); else startWall((wi + 1) % WALLS.length) });
+  $('again').addEventListener('click', () => { au(); SFX.sel(); startWall(GAME ? S.wall : wi) });
+  addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input,textarea')) return;
+    if (GAME && e.key === 'Escape') return;   // (Magelight UI: Escape steps away from the wall)
+    if (e.key === 'Escape' && !$('snd').hidden){ sndPanel(false); return }
+    if (e.key === 'Escape' && S && (S.phase === 'trace' || S.phase === 'read')){ au(); SFX.cancel(); startWall(wi, 'You step away from the wall. It waits for you.') }
+    else if (e.key === 'Enter' && S && S.phase === 'read') speak();
+  });
+  const ro = new ResizeObserver(fit); ro.observe($('view'));
+}
+function start(d){
+  if (GAME){
+    // Hearthwall.dll calls hwStart({wall:{loc, w, m, s, n, voice}, codex, opts}) as the wall opens, hwStop() as it closes
+    document.body.classList.add('game');
+    corners(); bind(); fit(); requestAnimationFrame(loop);
+    window.hwStart = j => { const d = typeof j === 'string' ? JSON.parse(j) : j; codex = (d.codex || []).filter(c => RUNES[c[0]]); Object.assign(opts, d.opts || {}); AU.lvl = 1; setAmbience(); startWall(d.wall) };
+    window.hwStop = () => { traceStop(); S = null; parts = []; hideResult(); $('read').hidden = true; $('marks').innerHTML = ''; note('') };
+    hw({a:'ready'}); return;
+  }
+  let st = d && d.codex ? d : null;
+  if (!st){ try { st = JSON.parse(localStorage.getItem('wordwall.v1')) } catch (e) {} }
+  if (st){ codex = Array.isArray(st.codex) ? st.codex.filter(c => RUNES[c[0]]) : []; wi = clamp(st.wi | 0, 0, WALLS.length - 1); const o = st.opts || {}; Object.assign(opts, o, {vol:Object.assign({}, opts.vol, o.vol || {})}); if (!['whisper', 'glow', 'off'].includes(opts.amb)) opts.amb = 'whisper'; if (!['glow', 'candle', 'off'].includes(opts.trace)) opts.trace = 'glow'; if (!(o.sv >= 6)) opts.rune = 'off'; if (!(o.sv >= 7)) opts.voice = 'male'; if (!(o.sv >= 8)) wi = 0; opts.sv = 9; delete opts.mark; if (!['male', 'female', 'off'].includes(opts.voice)) opts.voice = 'male'; if (!RACES.some(r => r[0] === opts.race)) opts.race = 'human';
+    if (!RUNELIT.some(x => x[0] === opts.rune)) opts.rune = 'off' }
+  buildPickers(); ['guides', 'fill', 'sound'].forEach(k => setOpt(k, !!opts[k])); paintVol();
+  corners(); bind(); fit(); startWall(wi); requestAnimationFrame(loop); loadSounds();
+  window.claude?.hot?.snapshot?.(() => ({codex, wi, opts}));
+}
+GAME ? start() : window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
