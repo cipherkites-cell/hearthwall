@@ -559,7 +559,7 @@ namespace Walls
 			}
 			g_promptFor = show;
 			if (show) {
-				json p = { { "key", ActivateKey() }, { "text", "Read the wall" }, { "pad", g_device == RE::INPUT_DEVICE::kGamepad } };
+				json p = { { "key", ActivateKey() }, { "text", "参悟此墙" }, { "pad", g_device == RE::INPUT_DEVICE::kGamepad } };
 				WebUi::Prompt(true, p.dump());
 				g_promptOn = true;
 			} else if (g_promptOn) {
